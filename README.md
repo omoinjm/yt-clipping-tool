@@ -119,13 +119,14 @@ Pushes to `main` deploy the Worker through Cloudflare Workers Builds (Workers & 
 
 | Setting | Value |
 |---|---|
-| Root directory | `apps/dashboard` |
-| Build command | `python3 ../../scripts/render-wrangler.py` |
-| Deploy command | `npx wrangler deploy` |
-| Build variables | `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` (same values as Infisical) |
-| Build watch paths | `apps/dashboard/*`, `scripts/render-wrangler.py` |
+| Root directory | `/` |
+| Build command | `python3 scripts/render-wrangler.py` |
+| Deploy command | `cd apps/dashboard && npx wrangler deploy` |
+| Build variables | Inject `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` from Infisical |
+| Build watch paths | `apps/dashboard/*`, `apps/remotion/*`, `scripts/render-wrangler.py`, `package.json`, `package-lock.json` |
 
-- The two IDs must be **build** variables (the Variables and secrets section under Build), not Worker runtime variables. `render-wrangler.py` fills `apps/dashboard/wrangler.template.jsonc` from them.
+- Infisical must inject `CLOUDFLARE_ACCOUNT_ID` and `D1_DATABASE_ID` into the build environment before the build command runs. They are build-time values, not Worker runtime variables. `render-wrangler.py` fills `apps/dashboard/wrangler.template.jsonc` from them.
+- For development Preview builds, use `cd apps/dashboard && npx wrangler preview` as the Preview command. The build command must run first so the generated Wrangler config exists.
 - The build deploys code only. Still run by hand:
   - `./scripts/dashboard.sh migrate` for new D1 migrations, before pushing code that needs them.
   - `./scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
