@@ -2,7 +2,7 @@
 # Delete EVERYTHING this project created in AWS (and optionally Cloudflare). Irreversible.
 # Closing the AWS account itself must be done in the console afterwards (see the end of this script).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 REGION=${AWS_REGION:-eu-west-1}
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 echo "This permanently deletes the Clipper stack, S3 data, ECR images, logs, budget and CDK bootstrap"

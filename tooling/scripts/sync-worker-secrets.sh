@@ -6,8 +6,8 @@
 #   YT_CLIENT_ID / YT_CLIENT_SECRET  (Google OAuth web client; the channel is connected in the dashboard)
 #   TOKEN_ENC_KEY, TIKTOK_CLIENT_KEY/SECRET, META_APP_ID/SECRET/CONFIG_ID, R2_* (TikTok + Instagram publishing)
 set -euo pipefail
-cd "$(dirname "$0")/.."
-./scripts/dashboard.sh render >/dev/null
+cd "$(dirname "$0")/../.."
+./tooling/scripts/dashboard.sh render >/dev/null
 cd apps/dashboard
 ENV=${INFISICAL_ENV:-prod}
 infisical run --env "$ENV" --silent -- bash -c '

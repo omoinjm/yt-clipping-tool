@@ -18,8 +18,8 @@ source ──ffmpeg──▶ source.mp4 + audio.wav
 ```bash
 uv sync                                  # Python deps (WhisperX pulls in torch, which is large)
 npm install                              # All JavaScript/TypeScript workspaces
-cp .env.example .env                     # non-secret config; secrets come from Infisical
-cp sources.example.yaml sources.yaml     # register your videos
+cp config/.env.example .env                     # non-secret config; secrets come from Infisical
+cp config/sources.example.yaml sources.yaml     # register your videos
 ```
 
 Requires `ffmpeg` on PATH.
@@ -71,8 +71,8 @@ dashboard (Cloudflare Worker + Access login) ◀── D1 + R2 ── review, ed
 | Path | What |
 |---|---|
 | `infra/aws/` | CDK stack: VPC (no NAT), S3 work bucket, ECR, CodeBuild image build, Batch Spot GPU, Bedrock-enabled job role, `ClipperSubmit` IAM policy |
-| `Dockerfile` | CUDA 12.8 + cuDNN, FFmpeg (NVENC), Node 24 + Remotion + Chrome, WhisperX models baked in |
-| `scripts/build-image.sh` | zip → S3 → CodeBuild → ECR (the ~10 GB image is built in AWS) |
+| `deploy/containers/Dockerfile` | CUDA 12.8 + cuDNN, FFmpeg (NVENC), Node 24 + Remotion + Chrome, WhisperX models baked in |
+| `tooling/scripts/build-image.sh` | zip → S3 → CodeBuild → ECR (the ~10 GB image is built in AWS) |
 | `apps/dashboard/` | Worker (Hono): D1 `clipper`, R2 `clipper-clips`, Access JWT check, `/api/internal/*` for CLI/jobs |
 
 ### Secrets: Infisical
@@ -82,8 +82,8 @@ All secrets and account-specific IDs live in the Infisical project **njmtech-cli
 - `infra/aws` reads them from the environment
 - `apps/dashboard/wrangler.jsonc` is rendered from a template
 - **Locally:** prefix commands with `infisical run --`.
-- **In Batch:** the container logs in as the machine identity **clipper-batch** using **AWS IAM auth**, trusting the role `clipper-batch-job`, so no Infisical credential is stored anywhere (`docker-entrypoint.sh`).
-- **Dashboard Worker:** `scripts/sync-worker-secrets.sh` pushes its secrets from Infisical to Cloudflare.
+- **In Batch:** the container logs in as the machine identity **clipper-batch** using **AWS IAM auth**, trusting the role `clipper-batch-job`, so no Infisical credential is stored anywhere (`deploy/containers/docker-entrypoint.sh`).
+- **Dashboard Worker:** `tooling/scripts/sync-worker-secrets.sh` pushes its secrets from Infisical to Cloudflare.
 
 | Key | Used by |
 |---|---|
@@ -101,16 +101,16 @@ Claude runs on **Amazon Bedrock** (`eu.anthropic.claude-sonnet-4-6`; Opus 5.5 on
 ### One-time setup
 
 1. **Cloudflare** (`apps/dashboard/`): config is rendered from `wrangler.template.jsonc` with IDs from Infisical.
-   - `./scripts/dashboard.sh deploy` ships the Worker. `./scripts/dashboard.sh migrate` applies D1 migrations, and `./scripts/dashboard.sh dev` runs it locally.
-   - `./scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
+   - `./tooling/scripts/dashboard.sh deploy` ships the Worker. `./tooling/scripts/dashboard.sh migrate` applies D1 migrations, and `./tooling/scripts/dashboard.sh dev` runs it locally.
+   - `./tooling/scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
    - Zero Trust → Access → Applications: a self-hosted app on the Worker hostname.
      - Policy *Allow*: your email (One-time PIN).
      - Policy *Service Auth*: service token `clipper-batch`, saved to Infisical as `CF_ACCESS_CLIENT_*`.
-     - Save the team domain and the app's AUD in Infisical as `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`, then run `scripts/sync-worker-secrets.sh`.
+     - Save the team domain and the app's AUD in Infisical as `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`, then run `tooling/scripts/sync-worker-secrets.sh`.
 2. **Infisical**: Organization → Access Control → Identities → create `clipper-batch` (store its ID in Infisical as `INFISICAL_IDENTITY_ID`).
    - Auth method **AWS Auth**: allowed account `<AWS_ACCOUNT_ID>`, principal ARN `arn:aws:sts::<AWS_ACCOUNT_ID>:assumed-role/clipper-batch-job`.
    - Add it to project `njmtech-clipping` with the **Viewer** role.
-3. **AWS** (`infra/aws/`): `infisical run --env prod -- npx cdk deploy`, then `./scripts/build-image.sh`.
+3. **AWS** (`infra/aws/`): `infisical run --env prod -- npx cdk deploy`, then `./tooling/scripts/build-image.sh`.
    - The G/VT Spot quota must be ≥ 8 vCPU (16 requested).
 
 ### Deploying the dashboard
@@ -120,17 +120,33 @@ Pushes to `main` deploy the Worker through Cloudflare Workers Builds (Workers & 
 | Setting | Value |
 |---|---|
 | Root directory | `/` |
-| Build command | `python3 scripts/render-wrangler.py` |
+| Build command | `python3 tooling/scripts/render-wrangler.py` |
 | Deploy command | `cd apps/dashboard && npx wrangler deploy` |
 | Build variables | Inject `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` from Infisical |
-| Build watch paths | `apps/dashboard/*`, `apps/remotion/*`, `scripts/render-wrangler.py`, `package.json`, `package-lock.json` |
+| Build watch paths | `apps/dashboard/*`, `apps/remotion/*`, `tooling/scripts/render-wrangler.py`, `package.json`, `package-lock.json` |
 
 - Infisical must inject `CLOUDFLARE_ACCOUNT_ID` and `D1_DATABASE_ID` into the build environment before the build command runs. They are build-time values, not Worker runtime variables. `render-wrangler.py` fills `apps/dashboard/wrangler.template.jsonc` from them.
 - For development Preview builds, use `cd apps/dashboard && npx wrangler preview` as the Preview command. The build command must run first so the generated Wrangler config exists.
 - The build deploys code only. Still run by hand:
-  - `./scripts/dashboard.sh migrate` for new D1 migrations, before pushing code that needs them.
-  - `./scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
-- `./scripts/dashboard.sh deploy` still works for a manual deploy.
+  - `./tooling/scripts/dashboard.sh migrate` for new D1 migrations, before pushing code that needs them.
+  - `./tooling/scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
+- `./tooling/scripts/dashboard.sh deploy` still works for a manual deploy.
+
+### GitHub Actions
+
+The repository keeps automation compact:
+
+- **CI** runs Python tests, workspace typechecks, and the marketing-site build on
+  pull requests and pushes to `main` or `development`.
+- **AWS infrastructure** deploys CDK changes pushed to `main` under
+  `infra/aws/`, or can be started manually.
+- **Batch images** rebuild when the pipeline, Remotion, Docker, or image-build
+  inputs change on `main`, or can be started manually.
+
+The AWS workflows use GitHub OIDC. Configure the `production` environment with
+the `AWS_DEPLOY_ROLE_ARN` secret and `AWS_REGION` variable. The dashboard
+continues to deploy through Cloudflare Workers Builds; the website currently
+only builds in CI until a hosting target is selected.
 
 ### Daily use
 
@@ -167,8 +183,8 @@ There's no hard cap in AWS, so the stack enforces one.
 - Confirm that SNS email subscription once.
 
 **Scripts:**
-- `./scripts/resume.sh` turns processing back on after the kill switch fires.
-- `./scripts/teardown.sh [--cloudflare]` deletes every AWS resource (stack, retained bucket/ECR/logs, budget, CDK bootstrap), plus optionally the Worker/D1/R2. Closing the AWS account is a console step (root → Account → Close account), printed at the end.
+- `./tooling/scripts/resume.sh` turns processing back on after the kill switch fires.
+- `./tooling/scripts/teardown.sh [--cloudflare]` deletes every AWS resource (stack, retained bucket/ECR/logs, budget, CDK bootstrap), plus optionally the Worker/D1/R2. Closing the AWS account is a console step (root → Account → Close account), printed at the end.
 
 ## Rights and monetization
 
@@ -190,7 +206,7 @@ Copy any preset to customise it: font, weight, size, colours, outline, shadow, b
 
 - **Which style a clip gets:** the clip's own choice, else its channel's default (set on Channels), else the global default.
 - **Highlights:** wrap words in `*asterisks*` to highlight them. Claude now marks the punch words in the hooks it writes.
-- **Re-render:** the GPU job saves each clip's reframed video and word timings to R2 (`render/<source>/<clip>/`). Changing a clip's header and pressing **Save & re-render** runs a small **Fargate Spot** job (`Dockerfile.render`, `apps/remotion/render-job.mjs`) that renders just that clip again in about 2–4 minutes, for well under a cent.
+- **Re-render:** the GPU job saves each clip's reframed video and word timings to R2 (`render/<source>/<clip>/`). Changing a clip's header and pressing **Save & re-render** runs a small **Fargate Spot** job (`deploy/containers/Dockerfile.render`, `apps/remotion/render-job.mjs`) that renders just that clip again in about 2–4 minutes, for well under a cent.
   - The job holds no credentials: it reads a spec and writes its outputs through presigned R2 links.
   - The new video replaces the old one when it's done (the every-minute cron watches the job).
   - Clips made before this feature have no saved inputs; retry their source on the GPU instead.
@@ -243,7 +259,7 @@ One-time setup:
 1. **Zero Trust → Access → Rules → Groups:** add the group **Clipper users**, include **Emails** (yours), and save. Copy the group ID from the URL.
 2. **Access → Applications →** the dashboard app **→ Policies:** make the Allow policy include **Access group: Clipper users**. Remove individual email rules, or removing a user won't lock them out.
 3. **My Profile → API Tokens → Create custom token:** Account → **Access: Organizations, Identity Providers, and Groups → Edit**, for this account.
-4. Put `CF_API_TOKEN` and `CF_ACCESS_GROUP_ID` in Infisical (prod), then run `./scripts/sync-worker-secrets.sh`. `CF_ACCOUNT_ID` is synced from `CLOUDFLARE_ACCOUNT_ID`.
+4. Put `CF_API_TOKEN` and `CF_ACCESS_GROUP_ID` in Infisical (prod), then run `./tooling/scripts/sync-worker-secrets.sh`. `CF_ACCOUNT_ID` is synced from `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Public upload link
 
@@ -259,7 +275,7 @@ One-time setup:
 1. **Cloudflare Access:** the dashboard sits behind Access, so add a second Access application for the same hostname with **path `u`** and a **Bypass → Everyone** policy. Only `/u/*` becomes public; everything else still needs login. The Worker never serves dashboard data on `/u`.
 2. **Turnstile:** Cloudflare dashboard → Turnstile → Add widget.
    - Hostname: the dashboard's. Mode: Managed.
-   - Put its keys in Infisical as `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, then run `./scripts/sync-worker-secrets.sh`.
+   - Put its keys in Infisical as `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`, then run `./tooling/scripts/sync-worker-secrets.sh`.
    - Without them the page still works, but with no bot check; the Submissions page warns about it.
 3. Optional: an R2 lifecycle rule to expire `submissions/` objects after N days. Accepted sources still need theirs until the job has run.
 
@@ -289,7 +305,7 @@ Each clip page has **TikTok** and **Instagram** sections next to YouTube.
      - Redirect URL `https://<dashboard>/oauth/instagram/callback`.
    - Put the *Meta* app ID/secret (App settings → Basic) and the configuration ID in Infisical as `META_APP_ID`, `META_APP_SECRET` and `META_CONFIG_ID`.
    - On connect, select the Instagram account to share. Instagram downloads each video from a presigned R2 link that expires after 2 hours, so the dashboard stays behind Access.
-3. Add `TOKEN_ENC_KEY` to Infisical, then run `./scripts/dashboard.sh migrate` and `./scripts/sync-worker-secrets.sh`.
+3. Add `TOKEN_ENC_KEY` to Infisical, then run `./tooling/scripts/dashboard.sh migrate` and `./tooling/scripts/sync-worker-secrets.sh`.
 
 ## YouTube API notes
 
@@ -297,7 +313,7 @@ Each clip page has **TikTok** and **Instagram** sections next to YouTube.
   1. Create a project and enable **YouTube Data API v3**.
   2. **Google Auth Platform → Branding/Audience:** External. Set it to **In production**: in "Testing" mode, Google expires the refresh token after 7 days. Unverified is fine for your own channels; Google shows an "unverified app" warning you click through.
   3. **Data access:** add the scopes `youtube.upload` and `youtube.readonly`.
-  4. **Clients → Create client → Web application**, redirect URI `https://<dashboard>/oauth/youtube/callback`. Put its ID/secret in Infisical as `YT_CLIENT_ID` / `YT_CLIENT_SECRET`, then run `./scripts/sync-worker-secrets.sh`.
+  4. **Clients → Create client → Web application**, redirect URI `https://<dashboard>/oauth/youtube/callback`. Put its ID/secret in Infisical as `YT_CLIENT_ID` / `YT_CLIENT_SECRET`, then run `./tooling/scripts/sync-worker-secrets.sh`.
   5. Sign in with the Google account that owns or manages the channel. For a brand channel, **pick the channel on the account chooser**; the Accounts page then shows its handle so you can confirm it's the right one.
 - **Local CLI** (`clipper upload`): uses a separate **Desktop app** client saved as `client_secret.json`; the first upload prints an auth URL.
 - Default quota is 10,000 units/day. One upload costs about 1,600, so about 6 uploads/day.

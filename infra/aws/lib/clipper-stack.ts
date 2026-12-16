@@ -95,9 +95,9 @@ export class ClipperStack extends Stack {
           build: {
             commands: [
               "docker pull $REPO_URI:latest || true",
-              "docker build --cache-from $REPO_URI:latest -t $REPO_URI:latest -t $REPO_URI:$TAG .",
+              "docker build -f deploy/containers/Dockerfile --cache-from $REPO_URI:latest -t $REPO_URI:latest -t $REPO_URI:$TAG .",
               "docker pull $RENDER_REPO_URI:latest || true",
-              "docker build -f Dockerfile.render --cache-from $RENDER_REPO_URI:latest -t $RENDER_REPO_URI:latest -t $RENDER_REPO_URI:$TAG .",
+              "docker build -f deploy/containers/Dockerfile.render --cache-from $RENDER_REPO_URI:latest -t $RENDER_REPO_URI:latest -t $RENDER_REPO_URI:$TAG .",
             ],
           },
           post_build: {
@@ -183,7 +183,7 @@ export class ClipperStack extends Stack {
         REMOTION_CONCURRENCY: "6",
         CLAUDE_PROVIDER: "bedrock",
         ANTHROPIC_MODEL: `eu.${BEDROCK_MODEL}`,
-        // Secrets come from Infisical at container start (see docker-entrypoint.sh).
+        // Secrets come from Infisical at container start (see deploy/containers/docker-entrypoint.sh).
         INFISICAL_IDENTITY_ID: props.infisicalIdentityId,
         INFISICAL_PROJECT_ID: props.infisicalProjectId,
         INFISICAL_ENV: "prod",

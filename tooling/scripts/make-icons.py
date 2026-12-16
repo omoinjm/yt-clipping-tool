@@ -1,6 +1,6 @@
 """Generate the dashboard favicon / home-screen icons into apps/dashboard/public.
 
-Run: uv run --with pillow python scripts/make-icons.py
+Run: uv run --with pillow python tooling/scripts/make-icons.py
 
 Design: a yellow vertical "Short" card with a dark play button, cut diagonally (the clip), on the
 dashboard's dark background. Geometry is defined once on a 512-unit grid and used for the SVG and PNGs.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parents[1] / "apps" / "dashboard" / "public"
+OUT = Path(__file__).resolve().parents[2] / "apps" / "dashboard" / "public"
 BG = "#0f1115"
 ACCENT = "#ffe14d"
 DARK = "#14171f"

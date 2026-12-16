@@ -39,7 +39,7 @@ To delete everything and close the account:
   1. On your machine, in the project folder:
        cd ~/dev/github/projects/njmtech-clipping
        aws login
-       ./scripts/teardown.sh --cloudflare
+       ./tooling/scripts/teardown.sh --cloudflare
      (type "delete everything" when asked; it removes all AWS resources, the
       dashboard Worker, its D1 database and the R2 clips)
 
@@ -78,13 +78,13 @@ def stop_everything(reason, credits_gone=None):
     status = (f"Reason: {reason}\nCancelled jobs: {cancelled}\nErrors: {errors or 'none'}\n"
               "GPU queue and compute are disabled; no further GPU spend.\n\n")
     if credits_gone:
-        subject = f"ACTION NEEDED: AWS credits {credits_gone} - run scripts/teardown.sh"
+        subject = f"ACTION NEEDED: AWS credits {credits_gone} - run tooling/scripts/teardown.sh"
         body = TEARDOWN_STEPS.format(what=credits_gone.upper()) + "\n---\n" + status
     else:
         subject = "Clipper cost guard: GPU processing STOPPED (budget cap)"
         body = (status + "This month's real spend passed the $20 budget.\n"
-                "To resume: ./scripts/resume.sh\n"
-                "To delete everything instead: ./scripts/teardown.sh --cloudflare, then close the account in the console.")
+                "To resume: ./tooling/scripts/resume.sh\n"
+                "To delete everything instead: ./tooling/scripts/teardown.sh --cloudflare, then close the account in the console.")
     sns.publish(TopicArn=TOPIC, Subject=subject[:100], Message=body)
     print(json.dumps({"msg": "stopped", "reason": reason, "cancelled": cancelled, "errors": errors}))
 

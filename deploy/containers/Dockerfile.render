@@ -20,7 +20,7 @@ RUN npm ci --workspace @clipper/remotion --include-workspace-root=false --no-aud
 WORKDIR /app/apps/remotion
 COPY apps/remotion/tsconfig.json apps/remotion/remotion.config.ts apps/remotion/render-job.mjs ./
 COPY apps/remotion/src ./src
-RUN mkdir -p public/clips && chown -R node:node /app/remotion/public
+RUN mkdir -p public/clips && chown -R node:node /app/apps/remotion/public
 
 USER node
 ENV REMOTION_CONCURRENCY=4

@@ -64,7 +64,7 @@ export async function submitGeneratedJob(env: Env, videoId: string, force = fals
   return (await res.json<{ jobId: string }>()).jobId;
 }
 
-/** CPU re-render of one clip (Fargate, see Dockerfile.render). The job only gets a presigned spec link. */
+/** CPU re-render of one clip (Fargate, see deploy/containers/Dockerfile.render). The job only gets a presigned spec link. */
 export async function submitRenderJob(env: Env, clipId: string, specUrl: string): Promise<string> {
   const res = await client(env, "batch").fetch(`https://batch.${env.AWS_REGION}.amazonaws.com/v1/submitjob`, {
     method: "POST",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Zip the repo (only what the Dockerfile needs), send it to S3, and build the GPU image in CodeBuild.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 STACK=${STACK:-Clipper}
 out() { aws cloudformation describe-stacks --stack-name "$STACK" \
@@ -12,7 +12,8 @@ PROJECT=$(out BuildProject)
 ZIP=$(mktemp -d)/source.zip
 python3 - "$ZIP" <<'PY'
 import sys, zipfile, pathlib
-paths = ["Dockerfile", "Dockerfile.render", ".dockerignore", "docker-entrypoint.sh", "package.json", "package-lock.json",
+paths = ["deploy/containers/Dockerfile", "deploy/containers/Dockerfile.render", ".dockerignore",
+         "deploy/containers/docker-entrypoint.sh", "package.json", "package-lock.json",
          "pyproject.toml", "uv.lock", ".python-version", "README.md", "src",
          "apps/dashboard/package.json", "apps/remotion/package.json", "apps/website/package.json", "infra/aws/package.json",
          "apps/remotion/tsconfig.json",

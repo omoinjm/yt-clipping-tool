@@ -11,6 +11,7 @@ dist/
 .env
 .env.*
 !.env.example
+!config/.env.example
 work/
 models/
 clipper.db

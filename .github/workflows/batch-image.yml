@@ -1,0 +1,33 @@
+name: Batch image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/containers/**"
+      - "package.json"
+      - "package-lock.json"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "src/**"
+      - "apps/remotion/**"
+      - "tooling/scripts/build-image.sh"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    name: Build and publish Batch images
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: astral-sh/setup-uv@v5
+      - run: ./tooling/scripts/build-image.sh
