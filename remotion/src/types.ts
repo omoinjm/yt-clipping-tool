@@ -10,3 +10,33 @@ export type ShortClipProps = {
   header?: HeaderStyle;
   captions: Caption[];
 };
+
+export type GeneratedTemplate = "kinetic" | "collage" | "data-card" | "sketch";
+export type GeneratedSceneKind = "text" | "image" | "quote" | "data";
+
+export type GeneratedScene = {
+  kind: GeneratedSceneKind;
+  start: number;
+  end: number;
+  text: string;
+  caption: string;
+  imageAsset?: string;
+  label?: string;
+  value?: string;
+};
+
+export type NarrationWord = {
+  word: string;
+  startMs: number;
+  endMs: number;
+};
+
+export type GeneratedVideoProps = {
+  videoId: string;
+  durationSec: number;
+  template: GeneratedTemplate;
+  scenes: readonly GeneratedScene[];
+  narrationWords?: readonly NarrationWord[];
+  assets?: Readonly<Record<string, string>>;
+  audioSrc?: string;
+};

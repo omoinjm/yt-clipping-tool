@@ -48,6 +48,10 @@ class Settings:
     min_clip_s: float = 20.0
     max_clip_s: float = 60.0
     clips_per_source: int = field(default_factory=lambda: int(_env("CLIPS_PER_SOURCE", "5")))
+    generated_video_default_duration: int = field(
+        default_factory=lambda: int(_env("GENERATED_VIDEO_DEFAULT_DURATION", "45"))
+    )
+    polly_voice: str = field(default_factory=lambda: _env("POLLY_VOICE", "Joanna"))
 
     # Output
     width: int = 1080

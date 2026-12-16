@@ -34,6 +34,24 @@ uv run clipper upload ep01               # private drafts to YouTube; publish fr
 
 Each stage also runs on its own and is resumable: `ingest`, `transcribe [--diarize]`, `scenes`, `select [--n 8]`, `produce [--clip ep01-03] [--force]`, `upload`.
 
+## Generated motion-graphics videos
+
+The dashboard also supports a separate **Generated** workflow. Enter a brief,
+choose a vertical template, and the AWS Batch job uses Claude on Bedrock to
+produce a validated storyboard, Amazon Polly to synthesize narration and word
+timings, and Remotion to render a 9:16 video. The first templates are
+`collage`, `kinetic`, `data-card`, and `sketch`; the renderer consumes only the
+validated scene specification, not model-generated code.
+
+Generated videos keep their storyboard, narration, and output under
+`generated/<id>/` in R2. The detail page stores revision messages and queues a
+new render, so the existing clipping workflow remains unchanged.
+
+The Batch job role needs `bedrock:InvokeModel` and `polly:SynthesizeSpeech`.
+Locally, create a generated-video row through the dashboard before running
+`uv run clipper generate <id>`; cloud jobs are submitted from the dashboard
+and run `clipper generated-run <id>`.
+
 Outputs go to `work/<source>/clips/<clip>/final.mp4`.
 
 Preview or tweak caption styling: `cd remotion && npm run studio` (drop an mp4 at `remotion/public/clips/sample.mp4`).

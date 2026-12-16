@@ -167,3 +167,35 @@ def produce(
             print(f"✗ {r['id']}: {e}", file=sys.stderr, flush=True)
     state.set_source_stage(source_id, "done" if failures == 0 else "partial")
     return failures
+
+
+def generate_video(state: State, video_id: str, force: bool = False) -> Path:
+    """Generate a narrated motion-graphics video from a persisted brief."""
+    from .audio import synthesize_polly
+    from .generated import generate_storyboard, validate_spec
+    from .render import render_generated
+
+    row = state.generated_video(video_id)
+    wd = workdir(video_id)
+    wd.mkdir(parents=True, exist_ok=True)
+    storyboard_path = wd / "storyboard.json"
+    audio_path = wd / "narration.mp3"
+    timings_path = wd / "narration.words.json"
+    final = wd / "final.mp4"
+    state.set_generated_video_stage(video_id, "planning", error=None)
+
+    if force or not storyboard_path.exists():
+        spec = generate_storyboard(row["brief"], int(row.get("duration") or settings.generated_video_default_duration))
+        storyboard_path.write_text(json.dumps(spec.as_dict(), ensure_ascii=False, indent=2))
+        state.add_generated_message(video_id, "assistant", "Generated a storyboard.", storyboard_path.read_text())
+    else:
+        spec = validate_spec(json.loads(storyboard_path.read_text()))
+
+    state.set_generated_video_stage(video_id, "narrating", storyboard=storyboard_path.read_text())
+    words = synthesize_polly(
+        spec.narration, audio_path, timings_path, voice=row.get("voice") or settings.polly_voice, region=settings.aws_region,
+    )
+    state.set_generated_video_stage(video_id, "rendering")
+    render_generated(video_id, spec.as_dict(), audio_path, words, final)
+    state.set_generated_video_stage(video_id, "done", output_path=str(final))
+    return final

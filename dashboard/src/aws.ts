@@ -46,6 +46,21 @@ export async function submitBatchJob(env: Env, sourceId: string, clips: number):
   return (await res.json<{ jobId: string }>()).jobId;
 }
 
+export async function submitGeneratedJob(env: Env, videoId: string): Promise<string> {
+  const res = await client(env, "batch").fetch(`https://batch.${env.AWS_REGION}.amazonaws.com/v1/submitjob`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jobName: `clipper-generated-${videoId}`.replace(/[^\w-]/g, "-").slice(0, 128),
+      jobQueue: env.BATCH_JOB_QUEUE,
+      jobDefinition: env.BATCH_JOB_DEFINITION,
+      containerOverrides: { command: ["generated-run", videoId] },
+    }),
+  });
+  if (!res.ok) throw new Error(`Batch SubmitJob (generated) failed: ${res.status} ${await res.text()}`);
+  return (await res.json<{ jobId: string }>()).jobId;
+}
+
 /** CPU re-render of one clip (Fargate, see Dockerfile.render). The job only gets a presigned spec link. */
 export async function submitRenderJob(env: Env, clipId: string, specUrl: string): Promise<string> {
   const res = await client(env, "batch").fetch(`https://batch.${env.AWS_REGION}.amazonaws.com/v1/submitjob`, {

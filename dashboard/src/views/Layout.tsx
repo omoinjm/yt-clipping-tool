@@ -3,7 +3,7 @@ import { raw } from "hono/html";
 import type { ChannelRow } from "../channels";
 import { FONT_LINK, HEADER_CSS, PREVIEW_JS } from "./Headers";
 
-export type Nav = "clips" | "videos" | "sources" | "new" | "submissions" | "headers" | "metrics" | "channels" | "users" | "settings";
+export type Nav = "clips" | "videos" | "sources" | "generated" | "new" | "submissions" | "headers" | "metrics" | "channels" | "users" | "settings";
 
 const CSS = `
 :root{
@@ -257,6 +257,7 @@ const NAV: [Nav, string, string][] = [
   ["clips", "/", "Clips"],
   ["videos", "/videos", "Videos"],
   ["sources", "/sources", "Sources"],
+  ["generated", "/generated", "Generated"],
   ["submissions", "/submissions", "Submissions"],
   ["headers", "/headers", "Headers"],
   ["metrics", "/metrics", "Metrics"],

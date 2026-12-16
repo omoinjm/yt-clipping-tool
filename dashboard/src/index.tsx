@@ -6,7 +6,7 @@ import { ACTIVE_STAGES, Flash, Layout, Pill } from "./views/Layout";
 import { NewSourceForm } from "./views/NewSource";
 import { SourceList } from "./views/Sources";
 import { slugify, sourceKeyFor, validate, type NewSource, type Permission } from "./sources";
-import { describeJobs, logTail, submitBatchJob, type LogLine } from "./aws";
+import { describeJobs, logTail, submitBatchJob, submitGeneratedJob, type LogLine } from "./aws";
 import { progress, syncBatch } from "./progress";
 import { LogPanel, ProgressPanel, RetryForm } from "./views/Progress";
 import * as youtube from "./youtube";
@@ -42,9 +42,27 @@ import {
   assignClip, CHANNEL_ID_RE, cleanPageUrl, clipLocked, currentScope, deleteChannel, getChannel, inScope, listChannels, saveChannel, SCOPE_COOKIE,
 } from "./channels";
 import { ChannelsPage } from "./views/Channels";
+import { GeneratedDetail, GeneratedForm, GeneratedList } from "./views/Generated";
 import { InstagramPanel, TikTokPanel, YouTubePanel } from "./views/Social";
 
 const app = new Hono<AppEnv>();
+
+async function syncGeneratedJob(c: Context<AppEnv>, video: db.GeneratedVideoRow) {
+  if (!video.batch_job_id || !["queued", "planning", "narrating", "rendering"].includes(video.stage)) return video;
+  try {
+    const jobs = await describeJobs(c.env, [video.batch_job_id]);
+    const job = jobs.get(video.batch_job_id);
+    if (!job || (job.status !== "FAILED" && job.status !== "SUCCEEDED")) return video;
+    if (job.status === "FAILED") {
+      const error = `Batch job failed: ${job.statusReason ?? "unknown"}${job.container?.exitCode != null ? ` (exit ${job.container.exitCode})` : ""}`;
+      await db.upsertGeneratedVideo(c.env.DB, video.id, { ...video, stage: "failed", error: error.slice(0, 2000) });
+      return { ...video, stage: "failed", error };
+    }
+  } catch {
+    // The source page still shows the last known state if AWS status is unavailable.
+  }
+  return video;
+}
 
 app.onError((err, c) => {
   console.error(JSON.stringify({ msg: "unhandled", path: c.req.path, error: String(err) }));
@@ -79,6 +97,34 @@ api.get("/clips", async (c) =>
 );
 api.patch("/clips/:id", async (c) => {
   await db.updateClip(c.env.DB, c.req.param("id"), await c.req.json());
+  return c.body(null, 204);
+});
+api.get("/generated/:id", async (c) => {
+  const row = await db.getGeneratedVideo(c.env.DB, c.req.param("id"));
+  return row ? c.json(row) : c.json({ error: "not found" }, 404);
+});
+api.put("/generated/:id", async (c) => {
+  const id = c.req.param("id");
+  const body = await c.req.json<Record<string, unknown>>();
+  await db.upsertGeneratedVideo(c.env.DB, id, { ...body, id });
+  return c.body(null, 204);
+});
+api.post("/generated/:id/stage", async (c) => {
+  const id = c.req.param("id");
+  const body = await c.req.json<Record<string, unknown>>();
+  const stage = String(body.stage || "");
+  if (!stage) return c.json({ error: "stage required" }, 400);
+  const allowed = ["queued", "planning", "narrating", "rendering", "done", "failed"];
+  if (!allowed.includes(stage)) return c.json({ error: "invalid stage" }, 400);
+  await db.upsertGeneratedVideo(c.env.DB, id, { ...body, id, stage });
+  return c.body(null, 204);
+});
+api.post("/generated/:id/messages", async (c) => {
+  const id = c.req.param("id");
+  const body = await c.req.json<{ role?: string; content?: string; storyboard?: string }>();
+  if (!["user", "assistant", "system"].includes(body.role ?? "") || !body.content?.trim())
+    return c.json({ error: "role and content required" }, 400);
+  await db.addGeneratedMessage(c.env.DB, id, body.role as "user" | "assistant" | "system", body.content, body.storyboard);
   return c.body(null, 204);
 });
 
@@ -177,6 +223,84 @@ ui.get("/sources", async (c) => {
       <SourceList sources={sources} jobs={jobs} withFull={new Set(long.map((l) => l.source_id))} />
     </Layout>,
   );
+});
+
+ui.get("/generated", async (c) => {
+  const videos = await Promise.all((await db.listGeneratedVideos(c.env.DB)).map((v) => syncGeneratedJob(c, v)));
+  return c.html(
+    <Layout title="Generated videos" email={c.get("email")} channels={c.get("channels")} scope={c.get("scope")} nav="generated">
+      <div class="page-head"><div><h1>Generated videos</h1><p class="sub">Create motion-graphics explainers with Claude and Polly.</p></div><a class="btn primary" href="/generated/new">+ New generated video</a></div>
+      <GeneratedList videos={videos} />
+    </Layout>,
+  );
+});
+
+ui.get("/generated/new", (c) => c.html(
+  <Layout title="New generated video" email={c.get("email")} channels={c.get("channels")} scope={c.get("scope")} nav="generated">
+    <a class="crumb" href="/generated">← Generated videos</a><h1>New generated video</h1><GeneratedForm />
+  </Layout>,
+));
+
+ui.post("/generated/new", async (c) => {
+  const f = await c.req.parseBody();
+  const str = (key: string) => String(f[key] ?? "").trim();
+  const id = str("id").toLowerCase();
+  const brief = str("brief");
+  const template = str("template");
+  const duration = Number(str("duration") || 45);
+  const voice = str("voice") || "Joanna";
+  const errors = [
+    !/^[a-z0-9][a-z0-9_-]{1,40}$/.test(id) ? "ID must be 2–41 lowercase letters, digits, - or _." : "",
+    !brief ? "Brief is required." : "",
+    !["collage", "kinetic", "data-card", "sketch"].includes(template) ? "Pick a supported template." : "",
+    !(duration >= 10 && duration <= 90) ? "Duration must be between 10 and 90 seconds." : "",
+  ].filter(Boolean);
+  if (!errors.length && (await db.getGeneratedVideo(c.env.DB, id))) errors.push(`ID “${id}” is already used.`);
+  if (errors.length) return c.html(
+    <Layout title="New generated video" email={c.get("email")} channels={c.get("channels")} scope={c.get("scope")} nav="generated">
+      <a class="crumb" href="/generated">← Generated videos</a><h1>New generated video</h1>
+      <GeneratedForm values={{ id, brief, template, duration, voice }} errors={errors} />
+    </Layout>, 400,
+  );
+  await db.upsertGeneratedVideo(c.env.DB, id, { brief, template, duration, voice, stage: "queued" });
+  await db.addGeneratedMessage(c.env.DB, id, "user", brief);
+  try {
+    const jobId = await submitGeneratedJob(c.env, id);
+    await db.upsertGeneratedVideo(c.env.DB, id, { brief, template, duration, voice, stage: "queued", batch_job_id: jobId });
+  } catch (err) {
+    await db.upsertGeneratedVideo(c.env.DB, id, { brief, template, duration, voice, stage: "failed", error: String(err) });
+  }
+  return c.redirect(`/generated/${id}`, 303);
+});
+
+ui.get("/generated/:id", async (c) => {
+  const id = c.req.param("id");
+  const current = await db.getGeneratedVideo(c.env.DB, id);
+  const video = current ? await syncGeneratedJob(c, current) : null;
+  if (!video) return c.notFound();
+  const messages = await db.listGeneratedMessages(c.env.DB, id);
+  return c.html(
+    <Layout title={id} email={c.get("email")} channels={c.get("channels")} scope={c.get("scope")} nav="generated">
+      <a class="crumb" href="/generated">← Generated videos</a><GeneratedDetail video={video} messages={messages} />
+    </Layout>,
+  );
+});
+
+ui.post("/generated/:id/revise", async (c) => {
+  const id = c.req.param("id");
+  const video = await db.getGeneratedVideo(c.env.DB, id);
+  if (!video) return c.notFound();
+  const message = String((await c.req.parseBody()).message ?? "").trim();
+  if (!message) return c.redirect(`/generated/${id}`, 303);
+  await db.addGeneratedMessage(c.env.DB, id, "user", message);
+  await db.upsertGeneratedVideo(c.env.DB, id, { brief: `${video.brief}\n\nRevision: ${message}`, template: video.template, duration: video.duration, voice: video.voice, stage: "queued" });
+  try {
+    const jobId = await submitGeneratedJob(c.env, id);
+    await db.upsertGeneratedVideo(c.env.DB, id, { brief: `${video.brief}\n\nRevision: ${message}`, template: video.template, duration: video.duration, voice: video.voice, stage: "queued", batch_job_id: jobId });
+  } catch (err) {
+    await db.upsertGeneratedVideo(c.env.DB, id, { brief: video.brief, template: video.template, duration: video.duration, voice: video.voice, stage: "failed", error: String(err) });
+  }
+  return c.redirect(`/generated/${id}`, 303);
 });
 
 // ── New source: form, chunked upload to R2, then queue the GPU job.

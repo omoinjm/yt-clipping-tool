@@ -1,6 +1,8 @@
 import { Composition } from "remotion";
+import { GeneratedVideo } from "./GeneratedVideo";
 import { ShortClip } from "./ShortClip";
-import type { ShortClipProps } from "./types";
+import { generatedDurationInFrames, GENERATED_FPS } from "./generated";
+import type { GeneratedVideoProps, ShortClipProps } from "./types";
 
 const FPS = 30;
 
@@ -17,17 +19,43 @@ const defaultProps: ShortClipProps = {
   ],
 };
 
+const generatedDefaultProps: GeneratedVideoProps = {
+  videoId: "generated-example",
+  durationSec: 12,
+  template: "kinetic",
+  scenes: [
+    { kind: "text", start: 0, end: 4, text: "Small ideas", caption: "can change how we see the world." },
+    { kind: "image", start: 4, end: 8, text: "Make it visual", caption: "Show the idea, not just the words." },
+    { kind: "data", start: 8, end: 12, text: "Start today", caption: "One clear step is enough.", label: "The next step", value: "01" },
+  ],
+  narrationWords: [{ word: "Small", startMs: 0, endMs: 400 }],
+};
+
 export const RemotionRoot: React.FC = () => (
-  <Composition
-    id="ShortClip"
-    component={ShortClip}
-    width={1080}
-    height={1920}
-    fps={FPS}
-    durationInFrames={defaultProps.durationSec * FPS}
-    defaultProps={defaultProps}
-    calculateMetadata={({ props }) => ({
-      durationInFrames: Math.max(1, Math.floor(props.durationSec * FPS)),
-    })}
-  />
+  <>
+    <Composition
+      id="ShortClip"
+      component={ShortClip}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={defaultProps.durationSec * FPS}
+      defaultProps={defaultProps}
+      calculateMetadata={({ props }) => ({
+        durationInFrames: Math.max(1, Math.floor(props.durationSec * FPS)),
+      })}
+    />
+    <Composition
+      id="GeneratedVideo"
+      component={GeneratedVideo}
+      width={1080}
+      height={1920}
+      fps={GENERATED_FPS}
+      durationInFrames={generatedDurationInFrames(generatedDefaultProps)}
+      defaultProps={generatedDefaultProps}
+      calculateMetadata={({ props }) => ({
+        durationInFrames: generatedDurationInFrames(props),
+      })}
+    />
+  </>
 );

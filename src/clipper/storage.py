@@ -142,3 +142,13 @@ def publish_render_inputs(source_id: str, clip_id: str, vertical: Path, props: P
     r2().upload_file(str(vertical), bucket, prefix + "vertical.mp4", ExtraArgs={"ContentType": "video/mp4"})
     r2().upload_file(str(props), bucket, prefix + "props.json", ExtraArgs={"ContentType": "application/json"})
     return prefix
+
+
+def publish_generated(video_id: str, video: Path, thumb: Path, audio: Path, storyboard: Path) -> dict[str, str]:
+    bucket = _env("R2_BUCKET")
+    prefix = f"generated/{video_id}/"
+    r2().upload_file(str(video), bucket, prefix + "video.mp4", ExtraArgs={"ContentType": "video/mp4"})
+    r2().upload_file(str(thumb), bucket, prefix + "thumb.jpg", ExtraArgs={"ContentType": "image/jpeg"})
+    r2().upload_file(str(audio), bucket, prefix + "narration.mp3", ExtraArgs={"ContentType": "audio/mpeg"})
+    r2().upload_file(str(storyboard), bucket, prefix + "storyboard.json", ExtraArgs={"ContentType": "application/json"})
+    return {"video_key": prefix + "video.mp4", "thumb_key": prefix + "thumb.jpg", "audio_key": prefix + "narration.mp3"}

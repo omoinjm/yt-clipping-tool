@@ -161,6 +161,12 @@ export class ClipperStack extends Stack {
         ]),
       }),
     );
+    jobRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ["polly:SynthesizeSpeech"],
+        resources: ["*"],
+      }),
+    );
 
     const container = new batch.EcsEc2ContainerDefinition(this, "Container", {
       image: ecs.ContainerImage.fromEcrRepository(repo, "latest"),

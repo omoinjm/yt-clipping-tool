@@ -41,6 +41,28 @@ CREATE TABLE IF NOT EXISTS clips (
     thumb_key    TEXT,
     created_at   TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS generated_videos (
+    id              TEXT PRIMARY KEY,
+    brief           TEXT NOT NULL,
+    template        TEXT NOT NULL,
+    duration        REAL NOT NULL,
+    voice           TEXT NOT NULL DEFAULT 'Joanna',
+    stage           TEXT NOT NULL DEFAULT 'queued',
+    storyboard      TEXT,
+    storyboard_hash TEXT,
+    audio_path      TEXT,
+    output_path     TEXT,
+    error           TEXT,
+    created_at      TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS generated_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id    TEXT NOT NULL REFERENCES generated_videos(id),
+    role        TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    storyboard  TEXT,
+    created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -118,3 +140,34 @@ class DB:
         sets = ", ".join(f"{k}=?" for k in fields)
         with self.conn() as c:
             c.execute(f"UPDATE clips SET {sets} WHERE id=?", (*fields.values(), clip_id))
+
+    # generated videos
+    def upsert_generated_video(self, **row: Any) -> None:
+        cols = ", ".join(row)
+        qs = ", ".join("?" for _ in row)
+        updates = ", ".join(f"{k}=excluded.{k}" for k in row if k != "id")
+        with self.conn() as c:
+            c.execute(
+                f"INSERT INTO generated_videos ({cols}) VALUES ({qs}) "
+                f"ON CONFLICT(id) DO UPDATE SET {updates}",
+                tuple(row.values()),
+            )
+
+    def generated_video(self, video_id: str) -> sqlite3.Row:
+        with self.conn() as c:
+            row = c.execute("SELECT * FROM generated_videos WHERE id=?", (video_id,)).fetchone()
+        if row is None:
+            raise KeyError(f"unknown generated video {video_id!r}")
+        return row
+
+    def set_generated_video_stage(self, video_id: str, stage: str, **extra: Any) -> None:
+        sets = ", ".join(["stage=?"] + [f"{k}=?" for k in extra])
+        with self.conn() as c:
+            c.execute(f"UPDATE generated_videos SET {sets} WHERE id=?", (stage, *extra.values(), video_id))
+
+    def add_generated_message(self, video_id: str, role: str, content: str, storyboard: str | None = None) -> None:
+        with self.conn() as c:
+            c.execute(
+                "INSERT INTO generated_messages (video_id, role, content, storyboard) VALUES (?, ?, ?, ?)",
+                (video_id, role, content, storyboard),
+            )

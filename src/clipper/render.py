@@ -74,3 +74,49 @@ def _remotion(rdir: Path, out: Path, props_path: Path) -> subprocess.CompletedPr
             ],
             cwd=rdir, capture_output=True, text=True,
         )
+
+
+def render_generated(video_id: str, spec: dict[str, Any], audio: Path, words: list[dict[str, Any]], out: Path) -> None:
+    """Render a validated generated-video scene spec with the Remotion composition."""
+    rdir = settings.remotion_dir
+    if not (rdir / "node_modules").exists():
+            raise RuntimeError(f"run `npm install` in {rdir} first")
+    public = rdir / "public"
+    public_audio = public / "audio" / f"{video_id}.mp3"
+    public_audio.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(audio, public_audio)
+    props = {
+            "videoId": video_id,
+            "durationSec": spec["duration_seconds"],
+            "template": spec["template"],
+            "scenes": [
+                {
+                    "kind": s["kind"],
+                    "start": s["start"],
+                    "end": s["end"],
+                    "text": s["text"],
+                    "caption": s["caption"],
+                    "imageAsset": s.get("image_asset"),
+                    "label": s.get("label", ""),
+                    "value": s.get("value", ""),
+                }
+                for s in spec["scenes"]
+            ],
+            "narrationWords": words,
+            "audioSrc": f"audio/{video_id}.mp3",
+    }
+    props_path = out.with_suffix(".props.json")
+    props_path.write_text(json.dumps(props, ensure_ascii=False))
+    try:
+            proc = subprocess.run(
+                [
+                    "npx", "remotion", "render", "src/index.ts", "GeneratedVideo", str(out.resolve()),
+                    f"--props={props_path.resolve()}", "--codec=h264", "--crf=18",
+                    f"--concurrency={os.environ.get('REMOTION_CONCURRENCY') or max(2, (os.cpu_count() or 4) - 2)}",
+                ],
+                cwd=rdir, capture_output=True, text=True,
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(f"generated Remotion render failed:\n{(proc.stderr or proc.stdout)[-3000:]}")
+    finally:
+            public_audio.unlink(missing_ok=True)

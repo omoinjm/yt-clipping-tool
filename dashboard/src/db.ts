@@ -17,12 +17,23 @@ export type ClipRow = {
   rendered_style: string | null; // hash of the header style + text the current video was rendered with
 };
 
+export type GeneratedVideoRow = {
+  id: string; brief: string; template: string; duration: number; voice: string; stage: string;
+  storyboard: string | null; storyboard_hash: string | null; audio_key: string | null;
+  video_key: string | null; thumb_key: string | null; error: string | null; batch_job_id: string | null;
+  created_at: string; updated_at: string;
+};
+
 type Value = string | number | null;
 
 const SOURCE_COLS = ["origin", "owner", "permission", "proof", "credit", "duration", "stage", "error", "batch_job_id"];
 const CLIP_UPDATE_COLS = [
   "stage", "review", "layout", "duration", "video_key", "thumb_key", "output_path", "youtube_id", "error",
   "title", "description", "tags", "hook", "captions", "header_style_id", "render_key", "rendered_style",
+];
+const GENERATED_UPDATE_COLS = [
+  "brief", "template", "duration", "voice", "stage", "storyboard", "storyboard_hash",
+  "audio_key", "video_key", "thumb_key", "error", "batch_job_id",
 ];
 
 /** Keep only whitelisted columns; serialize arrays (tags) to JSON. */
@@ -117,6 +128,42 @@ export async function listClips(db: D1Database, f: { source?: string; stage?: st
 
 export function getClip(db: D1Database, id: string) {
   return db.prepare("SELECT * FROM clips WHERE id = ?").bind(id).first<ClipRow>();
+}
+
+export async function listGeneratedVideos(db: D1Database): Promise<GeneratedVideoRow[]> {
+  const { results } = await db.prepare("SELECT * FROM generated_videos ORDER BY updated_at DESC LIMIT 200").all<GeneratedVideoRow>();
+  return results;
+}
+
+export function getGeneratedVideo(db: D1Database, id: string) {
+  return db.prepare("SELECT * FROM generated_videos WHERE id = ?").bind(id).first<GeneratedVideoRow>();
+}
+
+export async function upsertGeneratedVideo(db: D1Database, id: string, body: Record<string, unknown>) {
+  const existing = await getGeneratedVideo(db, id);
+  const row = pick({ ...(existing ?? {}), ...body }, GENERATED_UPDATE_COLS);
+  const cols = Object.keys(row);
+  if (!(row.brief && row.template && Number(row.duration) >= 10)) throw new Error("brief, template, and duration required");
+  const updates = cols.map((c) => `${c} = excluded.${c}`).concat("updated_at = datetime('now')").join(", ");
+  await db.prepare(
+    `INSERT INTO generated_videos (id, ${cols.join(", ")}) VALUES (?, ${cols.map(() => "?").join(", ")})
+     ON CONFLICT(id) DO UPDATE SET ${updates}`,
+  ).bind(id, ...Object.values(row)).run();
+}
+
+export async function addGeneratedMessage(
+  db: D1Database, videoId: string, role: "user" | "assistant" | "system", content: string, storyboard?: string,
+) {
+  await db.prepare(
+    "INSERT INTO generated_messages (video_id, role, content, storyboard) VALUES (?, ?, ?, ?)",
+  ).bind(videoId, role, content, storyboard ?? null).run();
+}
+
+export async function listGeneratedMessages(db: D1Database, videoId: string) {
+  const { results } = await db.prepare(
+    "SELECT id, role, content, storyboard, created_at FROM generated_messages WHERE video_id = ? ORDER BY id",
+  ).bind(videoId).all<{ id: number; role: string; content: string; storyboard: string | null; created_at: string }>();
+  return results;
 }
 
 export async function updateClip(db: D1Database, id: string, body: Record<string, unknown>) {

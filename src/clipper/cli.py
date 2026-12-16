@@ -71,6 +71,12 @@ def produce(source_id: str, clip: str = typer.Option(None, help="only this clip 
     pipeline.produce(get_state(), source_id, clip=clip, tighten=tighten, force=force)
 
 
+@app.command("generate")
+def generate(video_id: str, force: bool = False) -> None:
+    """Generate a narrated motion-graphics video from a generated-video row."""
+    pipeline.generate_video(get_state(), video_id, force=force)
+
+
 @app.command()
 def run(source_id: str, n: int = typer.Option(None), do_upload: bool = typer.Option(False, "--upload")) -> None:
     """Full pipeline for one source, on this machine."""
@@ -248,6 +254,27 @@ def cloud_run(source_id: str) -> None:
     clips = state.clips(source_id)
     if clips and failures == len(clips):
         sys.exit(1)
+
+
+@app.command("generated-run")
+def generated_run(video_id: str) -> None:
+    """Runs a prompt-driven generated video inside the Batch container."""
+    from . import storage
+
+    state = get_state()
+    row = state.generated_video(video_id)
+    wd = pipeline.workdir(video_id)
+    pipeline.log(f"restored {storage.pull_workdir(wd, video_id)} files from S3")
+    try:
+        final = pipeline.generate_video(state, video_id, force=False)
+        thumb = final.with_suffix(".jpg")
+        ffmpeg.thumbnail(final, thumb, at=min(1.0, ffmpeg.duration(final) / 2))
+        keys = storage.publish_generated(video_id, final, thumb, wd / "narration.mp3", wd / "storyboard.json")
+        state.set_generated_video_stage(video_id, "done", **keys)
+    except Exception as exc:
+        state.set_generated_video_stage(video_id, "failed", error=str(exc)[:2000])
+        raise
+    storage.push_workdir(wd, video_id)
 
 
 @app.command()

@@ -21,6 +21,10 @@ class State(Protocol):
     def replace_clips(self, source_id: str, clips: list[dict[str, Any]]) -> None: ...
     def clips(self, source_id: str | None = None, stage: str | None = None) -> list[dict[str, Any]]: ...
     def update_clip(self, clip_id: str, **fields: Any) -> None: ...
+    def upsert_generated_video(self, **row: Any) -> None: ...
+    def generated_video(self, video_id: str) -> dict[str, Any]: ...
+    def set_generated_video_stage(self, video_id: str, stage: str, **extra: Any) -> None: ...
+    def add_generated_message(self, video_id: str, role: str, content: str, storyboard: str | None = None) -> None: ...
 
 
 class SqliteState:
@@ -44,6 +48,18 @@ class SqliteState:
 
     def update_clip(self, clip_id: str, **fields: Any) -> None:
         self.db.update_clip(clip_id, **fields)
+
+    def upsert_generated_video(self, **row: Any) -> None:
+        self.db.upsert_generated_video(**row)
+
+    def generated_video(self, video_id: str) -> dict[str, Any]:
+        return dict(self.db.generated_video(video_id))
+
+    def set_generated_video_stage(self, video_id: str, stage: str, **extra: Any) -> None:
+        self.db.set_generated_video_stage(video_id, stage, **extra)
+
+    def add_generated_message(self, video_id: str, role: str, content: str, storyboard: str | None = None) -> None:
+        self.db.add_generated_message(video_id, role, content, storyboard)
 
 
 class ApiError(RuntimeError):
@@ -98,6 +114,18 @@ class ApiState:
 
     def update_clip(self, clip_id: str, **fields: Any) -> None:
         self._call("PATCH", f"/clips/{clip_id}", fields)
+
+    def upsert_generated_video(self, **row: Any) -> None:
+        self._call("PUT", f"/generated/{row['id']}", row)
+
+    def generated_video(self, video_id: str) -> dict[str, Any]:
+        return self._call("GET", f"/generated/{video_id}")
+
+    def set_generated_video_stage(self, video_id: str, stage: str, **extra: Any) -> None:
+        self._call("POST", f"/generated/{video_id}/stage", {"stage": stage, **extra})
+
+    def add_generated_message(self, video_id: str, role: str, content: str, storyboard: str | None = None) -> None:
+        self._call("POST", f"/generated/{video_id}/messages", {"role": role, "content": content, "storyboard": storyboard})
 
     def put_longform(self, source_id: str, **fields: Any) -> None:
         """Register/refresh the source's full long-form video (keys, size, duration, default metadata)."""
