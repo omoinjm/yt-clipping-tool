@@ -1,4 +1,4 @@
-"""Generate the dashboard favicon / home-screen icons into dashboard/public.
+"""Generate the dashboard favicon / home-screen icons into apps/dashboard/public.
 
 Run: uv run --with pillow python scripts/make-icons.py
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parents[1] / "dashboard" / "public"
+OUT = Path(__file__).resolve().parents[1] / "apps" / "dashboard" / "public"
 BG = "#0f1115"
 ACCENT = "#ffe14d"
 DARK = "#14171f"

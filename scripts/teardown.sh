@@ -35,7 +35,7 @@ aws cloudformation wait stack-delete-complete --stack-name CDKToolkit --region "
 
 if [[ "${1:-}" == "--cloudflare" ]]; then
   echo "→ deleting Cloudflare resources"
-  (cd dashboard && npx wrangler delete --force || true
+  (cd apps/dashboard && npx wrangler delete --force || true
    npx wrangler d1 delete clipper -y || true
    npx wrangler r2 object list clipper-clips >/dev/null 2>&1 || true
    npx wrangler r2 bucket delete clipper-clips || echo "  R2 bucket not empty: empty it in the dashboard, then rerun this line")

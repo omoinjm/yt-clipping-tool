@@ -1,5 +1,5 @@
 {
-  "name": "clipper-infra",
+  "name": "@clipper/infra",
   "private": true,
   "scripts": {
     "synth": "cdk synth --strict",

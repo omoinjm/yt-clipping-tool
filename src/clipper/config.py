@@ -24,7 +24,7 @@ class Settings:
     db_path: Path = field(default_factory=lambda: Path(_env("CLIPPER_DB", str(ROOT / "clipper.db"))))
     sources_file: Path = field(default_factory=lambda: Path(_env("CLIPPER_SOURCES", str(ROOT / "sources.yaml"))))
     models_dir: Path = ROOT / "models"
-    remotion_dir: Path = ROOT / "remotion"
+    remotion_dir: Path = ROOT / "apps" / "remotion"
 
     # Transcription
     whisper_model: str = field(default_factory=lambda: _env("WHISPER_MODEL", "small"))

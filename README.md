@@ -17,7 +17,7 @@ source ──ffmpeg──▶ source.mp4 + audio.wav
 
 ```bash
 uv sync                                  # Python deps (WhisperX pulls in torch, which is large)
-(cd remotion && npm install)             # Remotion
+npm install                              # All JavaScript/TypeScript workspaces
 cp .env.example .env                     # non-secret config; secrets come from Infisical
 cp sources.example.yaml sources.yaml     # register your videos
 ```
@@ -57,7 +57,7 @@ and run `clipper generated-run <id>`.
 
 Outputs go to `work/<source>/clips/<clip>/final.mp4`.
 
-Preview or tweak caption styling: `cd remotion && npm run studio` (drop an mp4 at `remotion/public/clips/sample.mp4`).
+Preview or tweak caption styling: `npm run dev:remotion` (drop an mp4 at `apps/remotion/public/clips/sample.mp4`).
 
 ## Cloud mode (AWS GPU + Cloudflare dashboard)
 
@@ -73,14 +73,14 @@ dashboard (Cloudflare Worker + Access login) ◀── D1 + R2 ── review, ed
 | `infra/aws/` | CDK stack: VPC (no NAT), S3 work bucket, ECR, CodeBuild image build, Batch Spot GPU, Bedrock-enabled job role, `ClipperSubmit` IAM policy |
 | `Dockerfile` | CUDA 12.8 + cuDNN, FFmpeg (NVENC), Node 24 + Remotion + Chrome, WhisperX models baked in |
 | `scripts/build-image.sh` | zip → S3 → CodeBuild → ECR (the ~10 GB image is built in AWS) |
-| `dashboard/` | Worker (Hono): D1 `clipper`, R2 `clipper-clips`, Access JWT check, `/api/internal/*` for CLI/jobs |
+| `apps/dashboard/` | Worker (Hono): D1 `clipper`, R2 `clipper-clips`, Access JWT check, `/api/internal/*` for CLI/jobs |
 
 ### Secrets: Infisical
 
 All secrets and account-specific IDs live in the Infisical project **njmtech-clipping**, in the `prod` and `dev` environments. Run `infisical init` once to link your checkout; `.infisical.json` is git-ignored. Nothing account-specific is tracked in git:
 - AWS account ID, alert email, Cloudflare account ID, D1 ID, Access domain and AUD, Infisical IDs and the dashboard URL are all in Infisical
 - `infra/aws` reads them from the environment
-- `dashboard/wrangler.jsonc` is rendered from a template
+- `apps/dashboard/wrangler.jsonc` is rendered from a template
 - **Locally:** prefix commands with `infisical run --`.
 - **In Batch:** the container logs in as the machine identity **clipper-batch** using **AWS IAM auth**, trusting the role `clipper-batch-job`, so no Infisical credential is stored anywhere (`docker-entrypoint.sh`).
 - **Dashboard Worker:** `scripts/sync-worker-secrets.sh` pushes its secrets from Infisical to Cloudflare.
@@ -100,7 +100,7 @@ Claude runs on **Amazon Bedrock** (`eu.anthropic.claude-sonnet-4-6`; Opus 5.5 on
 
 ### One-time setup
 
-1. **Cloudflare** (`dashboard/`): config is rendered from `wrangler.template.jsonc` with IDs from Infisical.
+1. **Cloudflare** (`apps/dashboard/`): config is rendered from `wrangler.template.jsonc` with IDs from Infisical.
    - `./scripts/dashboard.sh deploy` ships the Worker. `./scripts/dashboard.sh migrate` applies D1 migrations, and `./scripts/dashboard.sh dev` runs it locally.
    - `./scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
    - Zero Trust → Access → Applications: a self-hosted app on the Worker hostname.
@@ -119,13 +119,13 @@ Pushes to `main` deploy the Worker through Cloudflare Workers Builds (Workers & 
 
 | Setting | Value |
 |---|---|
-| Root directory | `dashboard` |
-| Build command | `python3 ../scripts/render-wrangler.py` |
+| Root directory | `apps/dashboard` |
+| Build command | `python3 ../../scripts/render-wrangler.py` |
 | Deploy command | `npx wrangler deploy` |
 | Build variables | `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID` (same values as Infisical) |
-| Build watch paths | `dashboard/*`, `scripts/render-wrangler.py` |
+| Build watch paths | `apps/dashboard/*`, `scripts/render-wrangler.py` |
 
-- The two IDs must be **build** variables (the Variables and secrets section under Build), not Worker runtime variables. `render-wrangler.py` fills `wrangler.template.jsonc` from them.
+- The two IDs must be **build** variables (the Variables and secrets section under Build), not Worker runtime variables. `render-wrangler.py` fills `apps/dashboard/wrangler.template.jsonc` from them.
 - The build deploys code only. Still run by hand:
   - `./scripts/dashboard.sh migrate` for new D1 migrations, before pushing code that needs them.
   - `./scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
@@ -185,11 +185,11 @@ The header over the start of each clip is styled, not fixed. **Headers** in the 
 - Tilted sticker
 - Minimal pill
 
-Copy any preset to customise it: font, weight, size, colours, outline, shadow, box shape (rounded, pill, full-width bar or none), box colour and opacity, corners, padding, border, tilt, width, position, entrance animation and time on screen. A live preview is drawn with the renderer's own CSS (`remotion/src/header.ts`, shared by Remotion and the dashboard), so it matches the video.
+Copy any preset to customise it: font, weight, size, colours, outline, shadow, box shape (rounded, pill, full-width bar or none), box colour and opacity, corners, padding, border, tilt, width, position, entrance animation and time on screen. A live preview is drawn with the renderer's own CSS (`apps/remotion/src/header.ts`, shared by Remotion and the dashboard), so it matches the video.
 
 - **Which style a clip gets:** the clip's own choice, else its channel's default (set on Channels), else the global default.
 - **Highlights:** wrap words in `*asterisks*` to highlight them. Claude now marks the punch words in the hooks it writes.
-- **Re-render:** the GPU job saves each clip's reframed video and word timings to R2 (`render/<source>/<clip>/`). Changing a clip's header and pressing **Save & re-render** runs a small **Fargate Spot** job (`Dockerfile.render`, `remotion/render-job.mjs`) that renders just that clip again in about 2–4 minutes, for well under a cent.
+- **Re-render:** the GPU job saves each clip's reframed video and word timings to R2 (`render/<source>/<clip>/`). Changing a clip's header and pressing **Save & re-render** runs a small **Fargate Spot** job (`Dockerfile.render`, `apps/remotion/render-job.mjs`) that renders just that clip again in about 2–4 minutes, for well under a cent.
   - The job holds no credentials: it reads a spec and writes its outputs through presigned R2 links.
   - The new video replaces the old one when it's done (the every-minute cron watches the job).
   - Clips made before this feature have no saved inputs; retry their source on the GPU instead.

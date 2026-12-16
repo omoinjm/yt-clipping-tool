@@ -1,4 +1,5 @@
 .venv/
+node_modules/
 __pycache__/
 *.pyc
 .env
@@ -8,9 +9,11 @@ clipper.db
 client_secret*.json
 .yt_token.json
 sources.yaml
-remotion/node_modules/
-remotion/public/clips/
-remotion/out/
+apps/remotion/node_modules/
+apps/remotion/public/clips/
+apps/remotion/out/
+apps/website/node_modules/
+apps/website/dist/
 
 # Downloaded/source videos never belong in git
 *.part

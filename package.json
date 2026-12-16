@@ -1,0 +1,17 @@
+{
+  "name": "yt-clipping-tool",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "infra/*"
+  ],
+  "scripts": {
+    "dev:website": "npm run dev --workspace @clipper/website",
+    "dev:dashboard": "npm run dev --workspace @clipper/dashboard",
+    "dev:remotion": "npm run studio --workspace @clipper/remotion",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

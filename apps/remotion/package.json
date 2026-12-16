@@ -1,5 +1,5 @@
 {
-  "name": "clipper-remotion",
+  "name": "@clipper/remotion",
   "private": true,
   "type": "module",
   "scripts": {

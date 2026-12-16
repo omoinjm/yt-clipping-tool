@@ -33,7 +33,7 @@ def to_captions(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def render(clip_id: str, video: Path, words: list[dict[str, Any]], hook: str, out: Path,
            header: dict[str, Any] | None = None) -> None:
-    """Render the final Short. `header` is a HeaderStyle (remotion/src/header.ts); None = default preset."""
+    """Render the final Short. `header` is a HeaderStyle (apps/remotion/src/header.ts); None = default preset."""
     rdir = settings.remotion_dir
     if not (rdir / "node_modules").exists():
         raise RuntimeError(f"run `npm install` in {rdir} first")

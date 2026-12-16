@@ -12,9 +12,11 @@ PROJECT=$(out BuildProject)
 ZIP=$(mktemp -d)/source.zip
 python3 - "$ZIP" <<'PY'
 import sys, zipfile, pathlib
-paths = ["Dockerfile", "Dockerfile.render", ".dockerignore", "docker-entrypoint.sh", "pyproject.toml", "uv.lock", ".python-version", "README.md", "src",
-         "remotion/package.json", "remotion/package-lock.json", "remotion/tsconfig.json",
-         "remotion/remotion.config.ts", "remotion/render-job.mjs", "remotion/src"]
+paths = ["Dockerfile", "Dockerfile.render", ".dockerignore", "docker-entrypoint.sh", "package.json", "package-lock.json",
+         "pyproject.toml", "uv.lock", ".python-version", "README.md", "src",
+         "apps/dashboard/package.json", "apps/remotion/package.json", "apps/website/package.json", "infra/aws/package.json",
+         "apps/remotion/tsconfig.json",
+         "apps/remotion/remotion.config.ts", "apps/remotion/render-job.mjs", "apps/remotion/src"]
 with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
     for p in map(pathlib.Path, paths):
         for f in ([p] if p.is_file() else sorted(p.rglob("*"))):

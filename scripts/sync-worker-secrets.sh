@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./scripts/dashboard.sh render >/dev/null
-cd dashboard
+cd apps/dashboard
 ENV=${INFISICAL_ENV:-prod}
 infisical run --env "$ENV" --silent -- bash -c '
   # wrangler treats CF_API_TOKEN as its own login token (deprecated alias); ours is only for the Users page.
