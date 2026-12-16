@@ -20,10 +20,14 @@ def _env(name: str, default: str | None = None) -> str | None:
 @dataclass(frozen=True)
 class Settings:
     root: Path = ROOT
-    work_dir: Path = field(default_factory=lambda: Path(_env("CLIPPER_WORK_DIR", str(ROOT / "work"))))
-    db_path: Path = field(default_factory=lambda: Path(_env("CLIPPER_DB", str(ROOT / "clipper.db"))))
-    sources_file: Path = field(default_factory=lambda: Path(_env("CLIPPER_SOURCES", str(ROOT / "sources.yaml"))))
-    models_dir: Path = ROOT / "models"
+    work_dir: Path = field(default_factory=lambda: Path(_env("CLIPPER_WORK_DIR", str(ROOT / ".local" / "work"))))
+    db_path: Path = field(default_factory=lambda: Path(_env("CLIPPER_DB", str(ROOT / ".local" / "clipper.db"))))
+    sources_file: Path = field(
+        default_factory=lambda: Path(_env("CLIPPER_SOURCES", str(ROOT / ".local" / "sources.yaml")))
+    )
+    models_dir: Path = field(
+        default_factory=lambda: Path(_env("CLIPPER_MODELS_DIR", str(ROOT / ".local" / "models")))
+    )
     remotion_dir: Path = ROOT / "apps" / "remotion"
 
     # Transcription

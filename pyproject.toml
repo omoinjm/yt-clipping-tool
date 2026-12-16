@@ -23,11 +23,15 @@ dependencies = [
 requires = ["uv_build>=0.9.21,<0.10.0"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+module-root = "packages/clipper/src"
+
 [project.scripts]
 clipper = "clipper.cli:app"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["packages/clipper/tests"]
+cache_dir = ".cache/pytest"
 
 [dependency-groups]
 dev = [

@@ -37,7 +37,7 @@ class Source:
 
 def load(path: Path) -> dict[str, Source]:
     if not path.exists():
-        raise FileNotFoundError(f"{path} not found; copy config/sources.example.yaml to sources.yaml")
+        raise FileNotFoundError(f"{path} not found; copy config/sources.example.yaml to .local/sources.yaml")
     raw = yaml.safe_load(path.read_text()) or {}
     out: dict[str, Source] = {}
     for item in raw.get("sources", []):

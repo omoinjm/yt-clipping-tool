@@ -44,12 +44,12 @@ RUN python -c "import whisperx; whisperx.load_model('large-v3', 'cpu', compute_t
        https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
 
 COPY apps/remotion/ apps/remotion/
-COPY src/ src/
+COPY packages/clipper/src/ packages/clipper/src/
 COPY README.md ./
 RUN uv sync --frozen --no-dev --python python3.12 && auto-editor --version
 
 ENV WHISPER_MODEL=large-v3 WHISPER_BATCH_SIZE=16 WHISPER_DEVICE=auto \
-    CLIPPER_STATE=api CLIPPER_WORK_DIR=/scratch/work
+    CLIPPER_STATE=api CLIPPER_WORK_DIR=/scratch/work CLIPPER_MODELS_DIR=/app/models
 COPY deploy/containers/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["--help"]

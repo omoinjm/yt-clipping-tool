@@ -19,7 +19,8 @@ source ──ffmpeg──▶ source.mp4 + audio.wav
 uv sync                                  # Python deps (WhisperX pulls in torch, which is large)
 npm install                              # All JavaScript/TypeScript workspaces
 cp config/.env.example .env                     # non-secret config; secrets come from Infisical
-cp config/sources.example.yaml sources.yaml     # register your videos
+mkdir -p .local
+cp config/sources.example.yaml .local/sources.yaml # register your videos
 ```
 
 Requires `ffmpeg` on PATH.
@@ -55,7 +56,7 @@ Locally, create a generated-video row through the dashboard before running
 `uv run clipper generate <id>`; cloud jobs are submitted from the dashboard
 and run `clipper generated-run <id>`.
 
-Outputs go to `work/<source>/clips/<clip>/final.mp4`.
+Local outputs go to `.local/work/<source>/clips/<clip>/final.mp4`.
 
 Preview or tweak caption styling: `npm run dev:remotion` (drop an mp4 at `apps/remotion/public/clips/sample.mp4`).
 
@@ -162,7 +163,7 @@ only builds in CI until a hosting target is selected.
 
 3. **Start clipping** queues the GPU job (via the `clipper-dashboard` IAM user, which can only `batch:SubmitJob`). Clips appear under **Clips → To review**.
 
-**CLI (alternative):** register the source in `sources.yaml`, then:
+**CLI (alternative):** register the source in `.local/sources.yaml`, then:
 
 ```bash
 infisical run -- uv run clipper submit ep01   # uploads source, queues GPU job

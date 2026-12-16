@@ -14,7 +14,7 @@ python3 - "$ZIP" <<'PY'
 import sys, zipfile, pathlib
 paths = ["deploy/containers/Dockerfile", "deploy/containers/Dockerfile.render", ".dockerignore",
          "deploy/containers/docker-entrypoint.sh", "package.json", "package-lock.json",
-         "pyproject.toml", "uv.lock", ".python-version", "README.md", "src",
+         "pyproject.toml", "uv.lock", ".python-version", "README.md", "packages/clipper/src",
          "apps/dashboard/package.json", "apps/remotion/package.json", "apps/website/package.json", "infra/aws/package.json",
          "apps/remotion/tsconfig.json",
          "apps/remotion/remotion.config.ts", "apps/remotion/render-job.mjs", "apps/remotion/src"]

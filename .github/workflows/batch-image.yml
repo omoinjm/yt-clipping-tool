@@ -6,12 +6,18 @@ on:
     branches: [main]
     paths:
       - "deploy/containers/**"
+      - ".dockerignore"
+      - ".python-version"
+      - "README.md"
       - "package.json"
       - "package-lock.json"
       - "pyproject.toml"
       - "uv.lock"
-      - "src/**"
+      - "packages/clipper/**"
+      - "apps/dashboard/package.json"
       - "apps/remotion/**"
+      - "apps/website/package.json"
+      - "infra/aws/package.json"
       - "tooling/scripts/build-image.sh"
 
 permissions:
