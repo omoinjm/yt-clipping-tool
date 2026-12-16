@@ -152,3 +152,12 @@ def publish_generated(video_id: str, video: Path, thumb: Path, audio: Path, stor
     r2().upload_file(str(audio), bucket, prefix + "narration.mp3", ExtraArgs={"ContentType": "audio/mpeg"})
     r2().upload_file(str(storyboard), bucket, prefix + "storyboard.json", ExtraArgs={"ContentType": "application/json"})
     return {"video_key": prefix + "video.mp4", "thumb_key": prefix + "thumb.jpg", "audio_key": prefix + "narration.mp3"}
+
+
+def download_generated_asset(key: str, dest: Path) -> Path:
+    """Download a generated-video reference image from the configured R2 bucket."""
+    if not key.startswith("generated/") or "/assets/" not in key:
+        raise ValueError("invalid generated asset key")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    r2().download_file(_env("R2_BUCKET"), key, str(dest))
+    return dest

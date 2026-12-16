@@ -111,7 +111,7 @@ def _clean_text(value: Any, field: str, limit: int) -> str:
     return text
 
 
-def validate_spec(raw: dict[str, Any]) -> GeneratedVideoSpec:
+def validate_spec(raw: dict[str, Any], allowed_assets: set[str] | None = None) -> GeneratedVideoSpec:
     """Validate and normalize model output before it reaches the renderer."""
     if not isinstance(raw, dict):
         raise ValueError("storyboard must be an object")
@@ -145,6 +145,8 @@ def validate_spec(raw: dict[str, Any]) -> GeneratedVideoSpec:
                 or any(part in {"", ".", ".."} for part in image_asset.split("/"))
             ):
                 raise ValueError(f"scene {i} image_asset contains invalid characters")
+            if allowed_assets is not None and image_asset not in allowed_assets:
+                raise ValueError(f"scene {i} references an unavailable image asset")
         scenes.append(
             GeneratedScene(
                 kind=kind,
@@ -186,7 +188,12 @@ def _create(system: str, user: str):
     )
 
 
-def generate_storyboard(brief: str, duration_seconds: int = 45, assets: list[str] | None = None) -> GeneratedVideoSpec:
+def generate_storyboard(
+    brief: str,
+    duration_seconds: int = 45,
+    assets: list[str] | None = None,
+    context: str | None = None,
+) -> GeneratedVideoSpec:
     """Generate a validated storyboard from a user brief using the configured Claude provider."""
     brief = brief.strip()
     if not brief:
@@ -194,10 +201,13 @@ def generate_storyboard(brief: str, duration_seconds: int = 45, assets: list[str
     if not 10 <= duration_seconds <= 90:
         raise ValueError("duration_seconds must be between 10 and 90")
     asset_text = ", ".join(assets or []) or "none"
+    context_text = f"<prior conversation>\n{context}\n</prior conversation>\n" if context else ""
     response = _create(
         SYSTEM_PROMPT,
         f"Create a {duration_seconds}-second vertical video.\n"
-        f"Allowed uploaded assets: {asset_text}\n\n<brief>\n{brief}\n</brief>",
+        f"Allowed uploaded assets: {asset_text}\n"
+        f"{context_text}\n"
+        f"<brief>\n{brief}\n</brief>",
     )
     if response.stop_reason == "refusal":
         raise RuntimeError(f"Claude declined storyboard generation: {response.stop_details}")
@@ -207,6 +217,6 @@ def generate_storyboard(brief: str, duration_seconds: int = 45, assets: list[str
     if not text:
         raise RuntimeError("Claude returned no storyboard")
     try:
-        return validate_spec(json.loads(text))
+        return validate_spec(json.loads(text), set(assets or []))
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
         raise RuntimeError(f"Claude returned an invalid storyboard: {exc}") from exc

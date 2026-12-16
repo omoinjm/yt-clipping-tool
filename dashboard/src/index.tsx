@@ -43,6 +43,7 @@ import {
 } from "./channels";
 import { ChannelsPage } from "./views/Channels";
 import { GeneratedDetail, GeneratedForm, GeneratedList } from "./views/Generated";
+import { generatedAssetKey, isAnyGeneratedAssetKey, isGeneratedAssetKey } from "./generated";
 import { InstagramPanel, TikTokPanel, YouTubePanel } from "./views/Social";
 
 const app = new Hono<AppEnv>();
@@ -101,7 +102,16 @@ api.patch("/clips/:id", async (c) => {
 });
 api.get("/generated/:id", async (c) => {
   const row = await db.getGeneratedVideo(c.env.DB, c.req.param("id"));
-  return row ? c.json(row) : c.json({ error: "not found" }, 404);
+  if (!row) return c.json({ error: "not found" }, 404);
+  const [assets, messages] = await Promise.all([
+    db.listGeneratedAssets(c.env.DB, row.id),
+    db.listGeneratedMessages(c.env.DB, row.id),
+  ]);
+  return c.json({
+    ...row,
+    assets,
+    conversation: messages.map((m) => `${m.role}: ${m.content}`).join("\n"),
+  });
 });
 api.put("/generated/:id", async (c) => {
   const id = c.req.param("id");
@@ -255,6 +265,16 @@ ui.post("/generated/new", async (c) => {
     !["collage", "kinetic", "data-card", "sketch"].includes(template) ? "Pick a supported template." : "",
     !(duration >= 10 && duration <= 90) ? "Duration must be between 10 and 90 seconds." : "",
   ].filter(Boolean);
+  let assetKeys: { key: string; filename: string }[] = [];
+  try {
+    const parsed = JSON.parse(str("asset_keys") || "[]");
+    if (!Array.isArray(parsed) || parsed.length > 10 || parsed.some((x) =>
+      !x || typeof x.key !== "string" || typeof x.filename !== "string" || !isGeneratedAssetKey(id, x.key),
+    )) throw new Error();
+    assetKeys = parsed;
+  } catch {
+    errors.push("Reference image upload data is invalid; upload the images again.");
+  }
   if (!errors.length && (await db.getGeneratedVideo(c.env.DB, id))) errors.push(`ID “${id}” is already used.`);
   if (errors.length) return c.html(
     <Layout title="New generated video" email={c.get("email")} channels={c.get("channels")} scope={c.get("scope")} nav="generated">
@@ -263,6 +283,15 @@ ui.post("/generated/new", async (c) => {
     </Layout>, 400,
   );
   await db.upsertGeneratedVideo(c.env.DB, id, { brief, template, duration, voice, stage: "queued" });
+  for (const asset of assetKeys) {
+    const head = await c.env.CLIPS.head(asset.key);
+    if (!head || !head.httpMetadata?.contentType?.startsWith("image/") || (head.size ?? 0) > 10 * 1024 * 1024)
+      return c.text("Uploaded reference image is missing, not an image, or exceeds 10 MB.", 400);
+    await db.addGeneratedAsset(c.env.DB, {
+      video_id: id, key: asset.key, filename: asset.filename,
+      content_type: head.httpMetadata.contentType, size: head.size ?? 0,
+    });
+  }
   await db.addGeneratedMessage(c.env.DB, id, "user", brief);
   try {
     const jobId = await submitGeneratedJob(c.env, id);
@@ -271,6 +300,36 @@ ui.post("/generated/new", async (c) => {
     await db.upsertGeneratedVideo(c.env.DB, id, { brief, template, duration, voice, stage: "failed", error: String(err) });
   }
   return c.redirect(`/generated/${id}`, 303);
+});
+
+ui.post("/generated-assets", async (c) => {
+  const { id, filename, contentType } = await c.req.json<{ id: string; filename: string; contentType: string }>();
+  const key = generatedAssetKey(String(id), String(filename));
+  if (!key || !String(contentType).startsWith("image/")) return c.json({ error: "bad image asset" }, 400);
+  const mpu = await c.env.CLIPS.createMultipartUpload(key, { httpMetadata: { contentType: String(contentType) } });
+  return c.json({ key: mpu.key, uploadId: mpu.uploadId });
+});
+
+ui.put("/generated-assets/part", async (c) => {
+  const key = c.req.query("key") ?? "";
+  const uploadId = c.req.query("uploadId") ?? "";
+  const part = Number(c.req.query("part"));
+  const len = Number(c.req.header("content-length"));
+  if (!isAnyGeneratedAssetKey(key) || !uploadId || part !== 1 || !(len > 0) || len > 10 * 1024 * 1024 || !c.req.raw.body)
+    return c.json({ error: "bad image part" }, 400);
+  const { readable, writable } = new FixedLengthStream(len);
+  const pump = c.req.raw.body.pipeTo(writable);
+  const uploaded = await c.env.CLIPS.resumeMultipartUpload(key, uploadId).uploadPart(part, readable);
+  await pump;
+  return c.json(uploaded);
+});
+
+ui.post("/generated-assets/complete", async (c) => {
+  const { key, uploadId, parts } = await c.req.json<{ key: string; uploadId: string; parts: R2UploadedPart[] }>();
+  if (!isAnyGeneratedAssetKey(key) || !uploadId || !Array.isArray(parts) || parts.length !== 1)
+    return c.json({ error: "bad image upload" }, 400);
+  await c.env.CLIPS.resumeMultipartUpload(key, uploadId).complete(parts);
+  return c.json({ ok: true });
 });
 
 ui.get("/generated/:id", async (c) => {
@@ -295,7 +354,7 @@ ui.post("/generated/:id/revise", async (c) => {
   await db.addGeneratedMessage(c.env.DB, id, "user", message);
   await db.upsertGeneratedVideo(c.env.DB, id, { brief: `${video.brief}\n\nRevision: ${message}`, template: video.template, duration: video.duration, voice: video.voice, stage: "queued" });
   try {
-    const jobId = await submitGeneratedJob(c.env, id);
+    const jobId = await submitGeneratedJob(c.env, id, true);
     await db.upsertGeneratedVideo(c.env.DB, id, { brief: `${video.brief}\n\nRevision: ${message}`, template: video.template, duration: video.duration, voice: video.voice, stage: "queued", batch_job_id: jobId });
   } catch (err) {
     await db.upsertGeneratedVideo(c.env.DB, id, { brief: video.brief, template: video.template, duration: video.duration, voice: video.voice, stage: "failed", error: String(err) });

@@ -7,6 +7,15 @@ const CSS = `
 .gen-form textarea{min-height:130px}.gen-list{display:grid;gap:10px}.gen-row{display:grid;grid-template-columns:1fr auto auto;gap:18px;align-items:center;padding:16px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit}.gen-row:hover{border-color:var(--accent)}
 `;
 
+const UPLOAD_JS = `
+const f=document.querySelector('.gen-form'), input=document.getElementById('gen-assets'), status=document.getElementById('asset-status'), hidden=document.getElementById('asset-keys');
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r.json()}
+f?.addEventListener('submit',async e=>{if(!input?.files.length||hidden.value)return; e.preventDefault(); const keys=[]; const id=f.elements.namedItem('id').value; try{
+  for(const file of input.files){status.textContent='Uploading '+file.name+'…';const u=await post('/generated-assets',{id,filename:file.name,contentType:file.type});const r=await fetch('/generated-assets/part?'+new URLSearchParams({key:u.key,uploadId:u.uploadId,part:'1'}),{method:'PUT',body:file});if(!r.ok)throw new Error(await r.text());const p=await r.json();await post('/generated-assets/complete',{key:u.key,uploadId:u.uploadId,parts:[p]});keys.push({key:u.key,filename:file.name});}
+  hidden.value=JSON.stringify(keys);status.textContent='Assets uploaded ✓ Starting job…';f.submit();
+}catch(err){status.textContent='Asset upload failed: '+err.message}});
+`;
+
 export function GeneratedList(props: { videos: GeneratedVideoRow[] }) {
   return (
     <>
@@ -43,14 +52,22 @@ export function GeneratedForm(props: { values?: Partial<GeneratedVideoRow>; erro
           </select></label>
           <label>Duration (seconds)<input name="duration" type="number" min="10" max="90" value={String(v.duration)} /></label>
           <label>Amazon Polly voice<input name="voice" value={v.voice ?? "Joanna"} /></label>
+          <label>Reference images (optional)<input id="gen-assets" type="file" accept=".jpg,.jpeg,.png,.webp" multiple />
+            <span id="asset-status" class="muted small">Up to 10 images, 10 MB each.</span>
+            <input id="asset-keys" type="hidden" name="asset_keys" value="" />
+          </label>
         </fieldset>
         <button class="primary" type="submit">Generate storyboard and video</button>
       </form>
+      <script>{raw(UPLOAD_JS)}</script>
     </>
   );
 }
 
-export function GeneratedDetail(props: { video: GeneratedVideoRow; messages: { role: string; content: string; created_at: string }[] }) {
+export function GeneratedDetail(props: {
+  video: GeneratedVideoRow;
+  messages: { role: string; content: string; storyboard: string | null; created_at: string }[];
+}) {
   const { video } = props;
   return (
     <>
@@ -62,7 +79,12 @@ export function GeneratedDetail(props: { video: GeneratedVideoRow; messages: { r
         {video.video_key ? <p><a class="btn primary" href={`/media/${video.video_key}`}>Download video</a></p> : null}
       </div></div>
       <div class="fold"><h2>Revision conversation</h2><div class="body">
-        {props.messages.map((m) => <p><b>{m.role}:</b> {m.content}</p>)}
+        {props.messages.map((m) => (
+          <div class="panel">
+            <p><b>{m.role}:</b> {m.content}</p>
+            {m.storyboard ? <details><summary>Storyboard version</summary><pre>{m.storyboard}</pre></details> : null}
+          </div>
+        ))}
         <form method="post" action={`/generated/${video.id}/revise`} class="edit">
           <textarea name="message" required placeholder="Make the opening more surprising and use fewer words." />
           <button class="primary" type="submit">Revise storyboard</button>

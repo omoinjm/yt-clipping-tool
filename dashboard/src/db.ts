@@ -23,6 +23,9 @@ export type GeneratedVideoRow = {
   video_key: string | null; thumb_key: string | null; error: string | null; batch_job_id: string | null;
   created_at: string; updated_at: string;
 };
+export type GeneratedAssetRow = {
+  id: number; video_id: string; key: string; filename: string; content_type: string; size: number; created_at: string;
+};
 
 type Value = string | number | null;
 
@@ -137,6 +140,19 @@ export async function listGeneratedVideos(db: D1Database): Promise<GeneratedVide
 
 export function getGeneratedVideo(db: D1Database, id: string) {
   return db.prepare("SELECT * FROM generated_videos WHERE id = ?").bind(id).first<GeneratedVideoRow>();
+}
+
+export async function listGeneratedAssets(db: D1Database, id: string): Promise<GeneratedAssetRow[]> {
+  const { results } = await db.prepare(
+    "SELECT * FROM generated_assets WHERE video_id = ? ORDER BY id",
+  ).bind(id).all<GeneratedAssetRow>();
+  return results;
+}
+
+export async function addGeneratedAsset(db: D1Database, asset: Omit<GeneratedAssetRow, "id" | "created_at">) {
+  await db.prepare(
+    "INSERT INTO generated_assets (video_id, key, filename, content_type, size) VALUES (?, ?, ?, ?, ?)",
+  ).bind(asset.video_id, asset.key, asset.filename, asset.content_type, asset.size).run();
 }
 
 export async function upsertGeneratedVideo(db: D1Database, id: string, body: Record<string, unknown>) {

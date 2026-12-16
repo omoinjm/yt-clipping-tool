@@ -46,7 +46,7 @@ export async function submitBatchJob(env: Env, sourceId: string, clips: number):
   return (await res.json<{ jobId: string }>()).jobId;
 }
 
-export async function submitGeneratedJob(env: Env, videoId: string): Promise<string> {
+export async function submitGeneratedJob(env: Env, videoId: string, force = false): Promise<string> {
   const res = await client(env, "batch").fetch(`https://batch.${env.AWS_REGION}.amazonaws.com/v1/submitjob`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -54,7 +54,10 @@ export async function submitGeneratedJob(env: Env, videoId: string): Promise<str
       jobName: `clipper-generated-${videoId}`.replace(/[^\w-]/g, "-").slice(0, 128),
       jobQueue: env.BATCH_JOB_QUEUE,
       jobDefinition: env.BATCH_JOB_DEFINITION,
-      containerOverrides: { command: ["generated-run", videoId] },
+      containerOverrides: {
+        command: ["generated-run", videoId],
+        ...(force ? { environment: [{ name: "GENERATED_FORCE", value: "1" }] } : {}),
+      },
     }),
   });
   if (!res.ok) throw new Error(`Batch SubmitJob (generated) failed: ${res.status} ${await res.text()}`);

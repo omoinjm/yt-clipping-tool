@@ -37,7 +37,7 @@ Each stage also runs on its own and is resumable: `ingest`, `transcribe [--diari
 ## Generated motion-graphics videos
 
 The dashboard also supports a separate **Generated** workflow. Enter a brief,
-choose a vertical template, and the AWS Batch job uses Claude on Bedrock to
+choose a vertical template, optionally upload reference images, and the AWS Batch job uses Claude on Bedrock to
 produce a validated storyboard, Amazon Polly to synthesize narration and word
 timings, and Remotion to render a 9:16 video. The first templates are
 `collage`, `kinetic`, `data-card`, and `sketch`; the renderer consumes only the
@@ -45,7 +45,10 @@ validated scene specification, not model-generated code.
 
 Generated videos keep their storyboard, narration, and output under
 `generated/<id>/` in R2. The detail page stores revision messages and queues a
-new render, so the existing clipping workflow remains unchanged.
+new Bedrock storyboard/render. Uploaded reference images are validated as
+image objects, capped at 10 MB each, and only the allow-listed asset names may
+be referenced by Claude or Remotion, so the existing clipping workflow remains
+unchanged.
 
 The Batch job role needs `bedrock:InvokeModel` and `polly:SynthesizeSpeech`.
 Locally, create a generated-video row through the dashboard before running

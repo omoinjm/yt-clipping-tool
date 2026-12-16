@@ -68,3 +68,10 @@ def test_validate_spec_rejects_unsafe_asset_path():
     scenes[0]["image_asset"] = "../secret.png"
     with pytest.raises(ValueError, match="image_asset"):
         validate_spec(spec(scenes=scenes))
+
+
+def test_validate_spec_rejects_unavailable_asset():
+    scenes = spec()["scenes"]
+    scenes[0]["image_asset"] = "reference.png"
+    with pytest.raises(ValueError, match="unavailable"):
+        validate_spec(spec(scenes=scenes), allowed_assets={"other.png"})

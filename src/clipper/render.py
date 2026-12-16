@@ -76,7 +76,14 @@ def _remotion(rdir: Path, out: Path, props_path: Path) -> subprocess.CompletedPr
         )
 
 
-def render_generated(video_id: str, spec: dict[str, Any], audio: Path, words: list[dict[str, Any]], out: Path) -> None:
+def render_generated(
+    video_id: str,
+    spec: dict[str, Any],
+    audio: Path,
+    words: list[dict[str, Any]],
+    out: Path,
+    assets: dict[str, Path] | None = None,
+) -> None:
     """Render a validated generated-video scene spec with the Remotion composition."""
     rdir = settings.remotion_dir
     if not (rdir / "node_modules").exists():
@@ -85,6 +92,12 @@ def render_generated(video_id: str, spec: dict[str, Any], audio: Path, words: li
     public_audio = public / "audio" / f"{video_id}.mp3"
     public_audio.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(audio, public_audio)
+    asset_map: dict[str, str] = {}
+    for name, source in (assets or {}).items():
+        target = public / "assets" / f"{video_id}-{Path(name).name}"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        asset_map[name] = f"assets/{target.name}"
     props = {
             "videoId": video_id,
             "durationSec": spec["duration_seconds"],
@@ -104,6 +117,7 @@ def render_generated(video_id: str, spec: dict[str, Any], audio: Path, words: li
             ],
             "narrationWords": words,
             "audioSrc": f"audio/{video_id}.mp3",
+            "assets": asset_map,
     }
     props_path = out.with_suffix(".props.json")
     props_path.write_text(json.dumps(props, ensure_ascii=False))
@@ -120,3 +134,5 @@ def render_generated(video_id: str, spec: dict[str, Any], audio: Path, words: li
                 raise RuntimeError(f"generated Remotion render failed:\n{(proc.stderr or proc.stdout)[-3000:]}")
     finally:
             public_audio.unlink(missing_ok=True)
+            for path in (public / "assets").glob(f"{video_id}-*"):
+                path.unlink(missing_ok=True)

@@ -266,7 +266,7 @@ def generated_run(video_id: str) -> None:
     wd = pipeline.workdir(video_id)
     pipeline.log(f"restored {storage.pull_workdir(wd, video_id)} files from S3")
     try:
-        final = pipeline.generate_video(state, video_id, force=False)
+        final = pipeline.generate_video(state, video_id, force=os.environ.get("GENERATED_FORCE") == "1")
         thumb = final.with_suffix(".jpg")
         ffmpeg.thumbnail(final, thumb, at=min(1.0, ffmpeg.duration(final) / 2))
         keys = storage.publish_generated(video_id, final, thumb, wd / "narration.mp3", wd / "storyboard.json")

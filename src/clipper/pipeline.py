@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -183,19 +184,38 @@ def generate_video(state: State, video_id: str, force: bool = False) -> Path:
     timings_path = wd / "narration.words.json"
     final = wd / "final.mp4"
     state.set_generated_video_stage(video_id, "planning", error=None)
+    assets: dict[str, Path] = {}
+    for asset in row.get("assets", []):
+        key = asset.get("key") if isinstance(asset, dict) else str(asset)
+        original_name = asset.get("filename") if isinstance(asset, dict) else Path(key).name
+        name = re.sub(r"[^a-zA-Z0-9._-]+", "-", Path(str(original_name)).name).strip("-")
+        if not key or not name:
+            raise RuntimeError("generated video contains an invalid asset record")
+        asset_path = wd / "assets" / Path(name).name
+        if not asset_path.exists():
+            from . import storage
+
+            storage.download_generated_asset(key, asset_path)
+        assets[name] = asset_path
 
     if force or not storyboard_path.exists():
-        spec = generate_storyboard(row["brief"], int(row.get("duration") or settings.generated_video_default_duration))
+        names = list(assets)
+        spec = generate_storyboard(
+            row["brief"],
+            int(row.get("duration") or settings.generated_video_default_duration),
+            assets=names,
+            context=row.get("conversation"),
+        )
         storyboard_path.write_text(json.dumps(spec.as_dict(), ensure_ascii=False, indent=2))
         state.add_generated_message(video_id, "assistant", "Generated a storyboard.", storyboard_path.read_text())
     else:
-        spec = validate_spec(json.loads(storyboard_path.read_text()))
+        spec = validate_spec(json.loads(storyboard_path.read_text()), set(assets))
 
     state.set_generated_video_stage(video_id, "narrating", storyboard=storyboard_path.read_text())
     words = synthesize_polly(
         spec.narration, audio_path, timings_path, voice=row.get("voice") or settings.polly_voice, region=settings.aws_region,
     )
     state.set_generated_video_stage(video_id, "rendering")
-    render_generated(video_id, spec.as_dict(), audio_path, words, final)
+    render_generated(video_id, spec.as_dict(), audio_path, words, final, assets)
     state.set_generated_video_stage(video_id, "done", output_path=str(final))
     return final
