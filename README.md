@@ -143,11 +143,14 @@ The repository keeps automation compact:
   `infra/aws/`, or can be started manually.
 - **Batch images** rebuild when the pipeline, Remotion, Docker, or image-build
   inputs change on `main`, or can be started manually.
+- **Website** builds and deploys `apps/website` to GitHub Pages when website
+  files or workspace dependencies change on `main`, or can be started manually.
 
 The AWS workflows use GitHub OIDC. Configure the `production` environment with
 the `AWS_DEPLOY_ROLE_ARN` secret and `AWS_REGION` variable. The dashboard
-continues to deploy through Cloudflare Workers Builds; the website currently
-only builds in CI until a hosting target is selected.
+continues to deploy through Cloudflare Workers Builds. Set the repository Pages
+source to **GitHub Actions**, then attach the custom domain under the Pages
+settings.
 
 ### Daily use
 
