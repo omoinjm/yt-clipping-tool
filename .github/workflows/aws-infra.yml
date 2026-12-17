@@ -18,6 +18,11 @@ jobs:
     name: Deploy CDK stack
     runs-on: ubuntu-latest
     environment: production
+    env:
+      CLIPPER_API_URL: ${{ vars.CLIPPER_API_URL }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
+      INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
