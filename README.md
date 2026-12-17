@@ -146,8 +146,8 @@ The repository keeps automation compact:
 - **Website** builds and deploys `apps/website` to GitHub Pages when website
   files or workspace dependencies change on `main`, or can be started manually.
 
-The AWS workflows use GitHub OIDC. Configure the `production` environment with
-the `AWS_DEPLOY_ROLE_ARN` secret and `AWS_REGION` variable. The dashboard
+The AWS workflows use GitHub OIDC in `eu-west-1`. Configure the `production`
+environment with the `AWS_DEPLOY_ROLE_ARN` secret. The dashboard
 continues to deploy through Cloudflare Workers Builds. Set the repository Pages
 source to **GitHub Actions**, then attach the custom domain under the Pages
 settings.

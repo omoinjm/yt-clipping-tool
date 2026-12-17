@@ -34,6 +34,6 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: eu-west-1
       - uses: astral-sh/setup-uv@v5
       - run: ./tooling/scripts/build-image.sh

@@ -27,6 +27,6 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: eu-west-1
       - run: npm ci
       - run: npm run deploy --workspace @clipper/infra -- --require-approval never
