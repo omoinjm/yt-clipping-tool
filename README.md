@@ -101,6 +101,11 @@ Claude runs on **Amazon Bedrock** (`eu.anthropic.claude-sonnet-4-6`; Opus 5.5 on
 
 ### One-time setup
 
+For rebuilding the AWS environment in a new account, including manual account
+prerequisites, Infisical identity changes, CDK bootstrap, GitHub OIDC, and
+data-recovery limitations, see
+[docs/aws-account-migration.md](docs/aws-account-migration.md).
+
 1. **Cloudflare** (`apps/dashboard/`): config is rendered from `wrangler.template.jsonc` with IDs from Infisical.
    - `./tooling/scripts/dashboard.sh deploy` ships the Worker. `./tooling/scripts/dashboard.sh migrate` applies D1 migrations, and `./tooling/scripts/dashboard.sh dev` runs it locally.
    - `./tooling/scripts/sync-worker-secrets.sh` after changing Worker secrets in Infisical.
@@ -111,7 +116,14 @@ Claude runs on **Amazon Bedrock** (`eu.anthropic.claude-sonnet-4-6`; Opus 5.5 on
 2. **Infisical**: Organization → Access Control → Identities → create `clipper-batch` (store its ID in Infisical as `INFISICAL_IDENTITY_ID`).
    - Auth method **AWS Auth**: allowed account `<AWS_ACCOUNT_ID>`, principal ARN `arn:aws:sts::<AWS_ACCOUNT_ID>:assumed-role/clipper-batch-job`.
    - Add it to project `njmtech-clipping` with the **Viewer** role.
-3. **AWS** (`infra/aws/`): `infisical run --env prod -- npx cdk deploy`, then `./tooling/scripts/build-image.sh`.
+3. **AWS** (`infra/aws/`): bootstrap the account once with `npx cdk bootstrap`,
+   then deploy through Infisical:
+
+   ```bash
+   infisical run --env prod -- npm run deploy --workspace @clipper/infra -- --require-approval never
+   ```
+
+   Then run `./tooling/scripts/build-image.sh`.
    - The G/VT Spot quota must be ≥ 8 vCPU (16 requested).
 
 ### Deploying the dashboard
@@ -147,7 +159,10 @@ The repository keeps automation compact:
   files or workspace dependencies change on `main`, or can be started manually.
 
 The AWS workflows use GitHub OIDC in `eu-west-1`. Configure the `production`
-environment with the `AWS_DEPLOY_ROLE_ARN` secret. The dashboard
+environment with the `AWS_DEPLOY_ROLE_ARN` secret and the deployment variables
+`CLIPPER_API_URL`, `ALERT_EMAIL`, `INFISICAL_IDENTITY_ID`, and
+`INFISICAL_PROJECT_ID`. The complete account migration procedure is in
+[docs/aws-account-migration.md](docs/aws-account-migration.md). The dashboard
 continues to deploy through Cloudflare Workers Builds. Set the repository Pages
 source to **GitHub Actions**, then attach the custom domain under the Pages
 settings.
@@ -188,7 +203,10 @@ There's no hard cap in AWS, so the stack enforces one.
 
 **Scripts:**
 - `./tooling/scripts/resume.sh` turns processing back on after the kill switch fires.
+- `./tooling/scripts/teardown.sh --help` shows safe usage.
 - `./tooling/scripts/teardown.sh [--cloudflare]` deletes every AWS resource (stack, retained bucket/ECR/logs, budget, CDK bootstrap), plus optionally the Worker/D1/R2. Closing the AWS account is a console step (root → Account → Close account), printed at the end.
+- To rebuild in another account after teardown, follow
+  [docs/aws-account-migration.md](docs/aws-account-migration.md).
 
 ## Rights and monetization
 
